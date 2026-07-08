@@ -157,7 +157,7 @@ void Run_Finder(int runNumber)
 	//find yd histogram
 	name = "h_yd_adc_vs_chan";
 	auto iter = histMap.find(name);
-	auto histo = iter->second;
+	TH2F histo = iter->second;
 	//loop over all channels for that detector
 	for(int i=0; i<128; i++)
 	{
