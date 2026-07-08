@@ -3,7 +3,7 @@
 */
 
 // add treeIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIris-old/include) //TODO: why doesn't newest version compile?
+R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 
 #include <TROOT.h>
 #include <TFile.h>
@@ -15,14 +15,14 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIris-old/include) //TODO: why doesn't 
 #include <TTreeReaderValue.h>
 
 #include "IDet.h"
-#include "IScalar.h"
+#include "IScaler.h"
 
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
 
-R__LOAD_LIBRARY(/home/jenn/keilah/treeIris-old/lib/libTEvent.so);
+R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
 
 // helper functions for creating/filling histograms
 void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
@@ -58,9 +58,9 @@ void Run_Finder(int runNumber)
 	std::unordered_map<std::string, TH1*> histMap;
 
 	//filenames
-	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+runNumber+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
-	std::string output_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+runNumber+".root";
-	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+runNumber+".txt";
+	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
+	std::string output_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".root";
+	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".txt";
 
 	std::cout<<"\nProcessing data in "<<input_filename<<std::endl;
 	std::cout<<"Writing pedestals to "<<output_filename<<std::endl;
@@ -135,7 +135,7 @@ void Run_Finder(int runNumber)
 		}
 		//only one channel
 		name = "h_ssb_adc";
-		MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbChan[i],ssbADC[i]);
+		MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbADC);
 
 		//nloop++;
 		//std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
@@ -147,7 +147,7 @@ void Run_Finder(int runNumber)
 	// (maybe output both to start and ask for feedback on which is more reasonable and how much it actually matters)
 	// (also what fit? start with gaussian...)
 	TH1D *hProj;
-	int nchan = 128; //number of channsl (128 for yd)
+	const int nchan = 128; //number of channsl (128 for yd)
 	int shiftchan = 192;
 	double chanNum[nchan];
 	double pedestal[nchan]; //mean
@@ -167,7 +167,7 @@ void Run_Finder(int runNumber)
 		 * global channel = i+192
 		 */
 		cname = "c_yd_"+std::to_string(i);
-		ctitle = "pedestal: Yd channel "+i+", global chan "+(i+192);
+		ctitle = "pedestal: Yd channel "+std::to_string(i)+", global chan "+std::to_string(i+192);
 		TCanvas *canvas = new TCanvas(cname.c_str(),ctitle.c_str());
 		canvas->cd();
 		//get the Y projection of one bin
@@ -182,13 +182,13 @@ void Run_Finder(int runNumber)
 		int fitstatus = thisfit; //status = 0 if the fit is OK
 		if(!fitstatus)
 		{
-			stripNum[i] = i+192;
+			chanNum[i] = i+192;
 			pedestal[i] = thisfit->Parameter(1);
 			//sigma[i] = thisfit->Parameter(2);
 		}
 		else
 		{
-			stripNum[i] = -100.;
+			chanNum[i] = -100.;
 			pedestal[i] = -100.;
 			//sigma[i] = -100.;
 		}
