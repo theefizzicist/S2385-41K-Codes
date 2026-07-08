@@ -8,7 +8,6 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <TROOT.h>
 #include <TFile.h>
 #include <TCanvas.h>
-#include <TLegend.h>
 #include <TH1.h>
 #include <TH2.h>
 #include <TTreeReader.h>
@@ -25,7 +24,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
 
 // helper functions for creating/filling histograms
-void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
+/*void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
 {
 	auto iter = map.find(name);
 	if(iter != map.end())
@@ -36,8 +35,9 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 		histo->Fill(value);
 		map[name] = histo;
 	}
-}
-void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int binsx, double minx, double maxx, int binsy, double miny, double maxy, double valuex, double valuey)
+}*/
+//TODO: only allowing TH2 objects for now; ProjectionY member function fails if TH1*
+void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name, const std::string& title, int binsx, double minx, double maxx, int binsy, double miny, double maxy, double valuex, double valuey)
 {
 	auto iter = map.find(name);
 	if(iter != map.end())
@@ -55,7 +55,7 @@ void Run_Finder(int runNumber)
 	bool debugFlag = false;
 	//for MyFill & PlotLoop functions
 	std::string name;
-	std::unordered_map<std::string, TH1*> histMap;
+	std::unordered_map<std::string, TH2*> histMap;
 
 	//filenames
 	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
@@ -134,8 +134,8 @@ void Run_Finder(int runNumber)
 			MyFill(histMap,name,"Sd2r ADC pedestal vs. channel;Sd2r Channel;Sd2r ADC",24,0,24,40,0,40,sd2rChan[i],sd2rADC[i]);
 		}
 		//only one channel
-		name = "h_ssb_adc";
-		MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbADC);
+		//name = "h_ssb_adc";
+		//MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbADC);
 
 		//nloop++;
 		//std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
@@ -157,7 +157,12 @@ void Run_Finder(int runNumber)
 	//find yd histogram
 	name = "h_yd_adc_vs_chan";
 	auto iter = histMap.find(name);
-	TH2F histo = iter->second;
+	auto histo = iter->second;
+	//TH2F* histo = iter->second;
+	//auto wronghisto = iter->second;
+	//TH2* histo = wronghisto->Clone();
+	//TH2F* histo;
+	//histo->Add(wronghisto);
 	//loop over all channels for that detector
 	for(int i=0; i<128; i++)
 	{
