@@ -177,8 +177,10 @@ void Run_Finder(int runNumber)
 		canvas->cd();
 		//get the Y projection of one bin
 		hProj = histo->ProjectionY("",i+1,i+1);
+		hProj->SetTitle(ctitle.c_str());
 		//fit the projection with a gaussian
 		TFitResultPtr thisfit = hProj->Fit("gaus","SQ"); //S: save fit, L: log likelihood, Q: don't print fit
+		gStyle->SetOptFit(1); //TODO: why fit not shown on all canvases?
 		outfile->cd();
 		canvas->Write();
 		canvas->Close();
@@ -198,7 +200,7 @@ void Run_Finder(int runNumber)
 			//sigma[i] = -100.;
 		}
 	}
-	std::cout<<"Done: Fit"<<std::endl;
+	std::cout<<"Done: Fitting projections"<<std::endl;
 
 	// shift channel number to correct starting value at some point
 	// output 2 columns with channel number and peak center
