@@ -12,10 +12,12 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <TH2.h>
 #include <TTreeReader.h>
 #include <TTreeReaderValue.h>
+//#include "TStyle.h"
 
 #include "IDet.h"
 #include "IScaler.h"
 
+#include <fstream>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -142,6 +144,7 @@ void Run_Finder(int runNumber)
 	}
 	std::cout<<"Done: ADC vs. channel histograms"<<std::endl;
 
+	// TODO: clean up comments
 	// use TSpectrum to find peak (maybe give some min and max search range or reasonable starting value)
 	// first look at peak center (bin) vs. fit center and pick the more reasonable
 	// (maybe output both to start and ask for feedback on which is more reasonable and how much it actually matters)
@@ -185,7 +188,7 @@ void Run_Finder(int runNumber)
 		canvas->Write();
 		canvas->Close();
 
-		//fill arrays with fit parameters
+		//fill arrays with fit parameters & shift channel number to correct starting value
 		int fitstatus = thisfit; //status = 0 if the fit is OK
 		if(!fitstatus)
 		{
@@ -195,15 +198,27 @@ void Run_Finder(int runNumber)
 		}
 		else
 		{
-			chanNum[i] = -100.;
+			chanNum[i] = i+192;
 			pedestal[i] = -100.;
 			//sigma[i] = -100.;
 		}
 	}
 	std::cout<<"Done: Fitting projections"<<std::endl;
 
-	// shift channel number to correct starting value at some point
-	// output 2 columns with channel number and peak center
+	// output to text file: 2 columns with channel number and peak center
+	std::ofstream output(outtxt_filename);
+	if (!output.is_open())
+	{
+	    std::cerr<<"\nUnable to open file "<<outtxt_filename<<std::endl;
+	    return;
+	}
+	output << "ch\tpedestal\n";
+	for(int i=0; i<128; i++)
+	{
+		output << chanNum[i] << "\t" << pedestal[i] << "\n";
+	}
+	output.close();
+	std::cout<<"Done: Write pedestals to file"<<std::endl;
 
 	std::cout<<"\nFinished"<<std::endl;
 	//write histograms
