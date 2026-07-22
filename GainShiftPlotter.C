@@ -52,9 +52,41 @@ void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name,
 	}
 }
 
-void PlotLoop(int seg, std::unordered_map<std::string, TH1*>& map, std::string hprefix)
+void ChainFiles(std::string start, std::string stop)
 {
-	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+std::to_string(seg)+".root";
+	std::string outname = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
+	TFile* output = TFile::Open(outname.c_str(), "RECREATE");
+
+	//std::string searchdir = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_";
+
+	std::vector<int> runs;
+	for(int i=std::stoi(start); i<=std::stoi(stop); i++)
+	{
+		runs.push_back(i); 
+	}
+	
+	TChain* chainer = new TChain("Iris", "Iris");
+
+	std::string filename;
+	std::cout<<"Merging ROOT files..."<<std::endl;
+	for(auto run : runs)
+	{
+		//filename = searchdir+std::to_string(run)+".root";
+		filename = std::printf("/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_%03d.root", run);
+		chainer->Add(filename.c_str());
+		std::cout<<"Added file "<<filename<<std::endl;
+	}
+
+	std::cout<<"Performing merge to "<<outname<<"..."<<std::endl;
+	chainer->Merge(output, 0, "fast");
+	std::cout<<"Finished ChainFiles()"<<std::endl;
+	
+}
+
+void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std::string stop)
+{
+	std::string hsuffix = "seg"+start+"-"+stop;
+	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+std::to_string(start)+"-"+std::to_string(stop)+".root";
 	std::cout<<"\nProcessing data in "<<infilename<<std::endl;
 
 	//detach histograms from input directory
@@ -87,7 +119,7 @@ void PlotLoop(int seg, std::unordered_map<std::string, TH1*>& map, std::string h
 		{
 			if(ydchan[i]==105)
 			{
-				name = hprefix+"_ch105";
+				name = "h_ch105_"+hsuffix;
 				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
@@ -95,7 +127,7 @@ void PlotLoop(int seg, std::unordered_map<std::string, TH1*>& map, std::string h
 		nloop++;
 		//std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
 	}
-	std::cout<<"Finished"<<std::endl;
+	std::cout<<"Finished PlotLoop()"<<std::endl;
 	infile->Close();
 	delete infile;
 }
@@ -104,180 +136,77 @@ void Run_Plotter()
 {
 	bool debugFlag = false;
 	//for MyFill & PlotLoop functions
-	std::string name, hprefix;
+	std::string name;
 	std::unordered_map<std::string, TH2*> histMap;
+	std::string suffix;
 
-	//filenames
-	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
-	std::string output_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".root";
-	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".txt";
-
-	std::cout<<"\nProcessing data in "<<input_filename<<std::endl;
-	std::cout<<"Writing pedestals to "<<output_filename<<std::endl;
-
-	//input file
-	TFile* infile = TFile::Open(input_filename.c_str(),"READ");
-	if(infile == nullptr || !infile->IsOpen())
-	{
-		std::cout<<"\nERROR: Could not find file "<<infile<<". Skipping.\n"<<std::endl;
-		delete infile;
-		return;
-	}
 	//output file
-	TFile* outfile = TFile::Open(output_filename.c_str(),"RECREATE");
+	std::string out_filename = "/home/jenn/keilah/S2385_41K/Calibrations/histo_tree012566_alphas_raw.root";
+	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
+	//create output file
+	TFile* outputfile = TFile::Open(out_filename.c_str(),"RECREATE");
 
-	//initialize TTreeReader
-	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderValue<IDet>* detReader = new TTreeReaderValue<IDet>(*reader, "det");
+	//chain & plot segments
+	ChainFiles("000","064");
+	PlotLoop(histMap,"000","064");
 
-	//loop over all entries
-	double nloop = 0;
-	auto nevents = reader->GetEntries();
-	while(reader->Next())
-	{
-		//store raw energy
-		auto ydADC = (*detReader)->TYdADC;
-		auto csiADC = (*detReader)->TCsI1ADC;
-		auto sd1sADC = (*detReader)->TSd1sADC;
-		auto sd1rADC = (*detReader)->TSd1rADC;
-		auto sd2sADC = (*detReader)->TSd2sADC;
-		auto sd2rADC = (*detReader)->TSd2rADC;
-		auto ssbADC = (*detReader)->TSSBADC;
-		//store channel
-		auto ydChan = (*detReader)->TYdChannel;
-		auto csiChan = (*detReader)->TCsI1Channel;
-		auto sd1sChan = (*detReader)->TSd1sChannel;
-		auto sd1rChan = (*detReader)->TSd1rChannel;
-		auto sd2sChan = (*detReader)->TSd2sChannel;
-		auto sd2rChan = (*detReader)->TSd2rChannel;
+	ChainFiles("065","110");
+	PlotLoop(histMap,"065","110");
 
+	ChainFiles("111","114");
+	PlotLoop(histMap,"111","114");
 
-		// plot ADC vs. channel number
-		for(size_t i=0; i<ydADC.size(); i++)
-		{
-			name = "h_yd_adc_vs_chan";
-			MyFill(histMap,name,"Yd ADC pedestal vs. channel;Yd Channel;Yd ADC",128,0,128,40,0,40,ydChan[i],ydADC[i]);
-		}
-		for(size_t i=0; i<csiADC.size(); i++)
-		{
-			name = "h_csi_adc_vs_chan";
-			MyFill(histMap,name,"CsI1 ADC pedestal vs. channel;CsI1 Channel;CsI1 ADC",16,0,16,60,0,60,csiChan[i],csiADC[i]);
-		}
-		for(size_t i=0; i<sd1sADC.size(); i++)
-		{
-			name = "h_sd1s_adc_vs_chan";
-			MyFill(histMap,name,"Sd1s ADC pedestal vs. channel;Sd1s Channel;Sd1s ADC",32,0,32,40,0,40,sd1sChan[i],sd1sADC[i]);
-		}
-		for(size_t i=0; i<sd1rADC.size(); i++)
-		{
-			name = "h_sd1r_adc_vs_chan";
-			MyFill(histMap,name,"Sd1r ADC pedestal vs. channel;Sd1r Channel;Sd1r ADC",24,0,24,40,0,40,sd1rChan[i],sd1rADC[i]);
-		}
-		for(size_t i=0; i<sd2sADC.size(); i++)
-		{
-			name = "h_sd2s_adc_vs_chan";
-			MyFill(histMap,name,"Sd2s ADC pedestal vs. channel;Sd2s Channel;Sd2s ADC",32,0,32,40,0,40,sd2sChan[i],sd2sADC[i]);
-		}
-		for(size_t i=0; i<sd2rADC.size(); i++)
-		{
-			name = "h_sd2r_adc_vs_chan";
-			MyFill(histMap,name,"Sd2r ADC pedestal vs. channel;Sd2r Channel;Sd2r ADC",24,0,24,40,0,40,sd2rChan[i],sd2rADC[i]);
-		}
-		//only one channel
-		//name = "h_ssb_adc";
-		//MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbADC);
+	std::cout<<"\nDrawing..."<<endl;
 
-		//nloop++;
-		//std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
-	}
-	std::cout<<"Done: ADC vs. channel histograms"<<std::endl;
-
-	// TODO: clean up comments
-	// use TSpectrum to find peak (maybe give some min and max search range or reasonable starting value)
-	// first look at peak center (bin) vs. fit center and pick the more reasonable
-	// (maybe output both to start and ask for feedback on which is more reasonable and how much it actually matters)
-	// (also what fit? start with gaussian...)
-	TH1D *hProj;
-	const int nchan = 128; //number of channsl (128 for yd)
-	int shiftchan = 192;
-	double chanNum[nchan];
-	double pedestal[nchan]; //mean
-	double sigma[nchan]; //sigma (std. dev.)
-	std::string cname, ctitle;
-
-	//find yd histogram
-	name = "h_yd_adc_vs_chan";
+	//plot Yd-CsI particle ID
+	TCanvas *c1 = new TCanvas("c1");
+	TLegend *l1 = new TLegend(0.75,0.75,0.88,0.88);
+	//range 1
+	name = "h_ch105_seg000-064";
 	auto iter = histMap.find(name);
-	auto histo = iter->second;
-	//TH2F* histo = iter->second;
-	//auto wronghisto = iter->second;
-	//TH2* histo = wronghisto->Clone();
-	//TH2F* histo;
-	//histo->Add(wronghisto);
-	//loop over all channels for that detector
-	for(int i=0; i<128; i++)
+	if(iter != histMap.end())
 	{
-		/*
-		 * Yd channels 0-127 -> 192-319
-		 * histogram bin = i+1
-		 * global channel = i+192
-		 */
-		cname = "c_yd_"+std::to_string(i);
-		ctitle = "pedestal: Yd channel "+std::to_string(i)+", global chan "+std::to_string(i+192);
-		TCanvas *canvas = new TCanvas(cname.c_str(),ctitle.c_str());
-		canvas->cd();
-		//get the Y projection of one bin
-		hProj = histo->ProjectionY("",i+1,i+1);
-		hProj->SetTitle(ctitle.c_str());
-		//fit the projection with a gaussian
-		TFitResultPtr thisfit = hProj->Fit("gaus","SQ"); //S: save fit, L: log likelihood, Q: don't print fit
-		gStyle->SetOptFit(1); //TODO: why fit not shown on all canvases?
-		outfile->cd();
-		canvas->Write();
-		canvas->Close();
-
-		//fill arrays with fit parameters & shift channel number to correct starting value
-		int fitstatus = thisfit; //status = 0 if the fit is OK
-		if(!fitstatus)
-		{
-			chanNum[i] = i+192;
-			pedestal[i] = thisfit->Parameter(1);
-			//sigma[i] = thisfit->Parameter(2);
-		}
-		else
-		{
-			chanNum[i] = i+192;
-			pedestal[i] = -100.;
-			//sigma[i] = -100.;
-		}
+		auto histo = iter->second;
+		histo->SetLineColor(1);
+		c1->cd();
+		l1->AddEntry(histo,"seg 000-064");
+		histo->Draw();
 	}
-	std::cout<<"Done: Fitting projections"<<std::endl;
-
-	// output to text file: 2 columns with channel number and peak center
-	std::ofstream output(outtxt_filename);
-	if (!output.is_open())
+	//range 2
+	name = "h_ch105_seg065-110";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
 	{
-	    std::cerr<<"\nUnable to open file "<<outtxt_filename<<std::endl;
-	    return;
+		auto histo = iter->second;
+		histo->SetLineColor(4);
+		c1->cd();
+		l1->AddEntry(histo,"seg 065-110");
+		histo->Draw("same");
 	}
-	output << "ch\tpedestal\n";
-	for(int i=0; i<128; i++)
+	//range 3
+	name = "h_ch105_seg111-114";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
 	{
-		output << chanNum[i] << "\t" << pedestal[i] << "\n";
+		auto histo = iter->second;
+		histo->SetLineColor(2);
+		c1->cd();
+		l1->AddEntry(histo,"seg 111-114");
+		histo->Draw("same");
 	}
-	output.close();
-	std::cout<<"Done: Write pedestals to file"<<std::endl;
+	//finish & save
+	l1->Draw();
+	outputfile->cd();
+	c1->Write();
+	c1->Close();
 
 	std::cout<<"\nFinished"<<std::endl;
 	//write histograms
-	infile->Close();
-	outfile->cd();
+	outputfile->cd();
 	for(auto& iter : histMap)
 		iter.second->Write();
-	outfile->Close();
-
-	delete infile;
-	delete outfile;	
+	outputfile->Close();
+	delete outputfile;	
 }
 
 // main function
