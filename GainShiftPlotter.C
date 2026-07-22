@@ -54,10 +54,13 @@ void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name,
 
 void ChainFiles(std::string start, std::string stop)
 {
+	//variables for sprintf
+	int n;
+	char filename[100];
+
+	//output file
 	std::string outname = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
 	TFile* output = TFile::Open(outname.c_str(), "RECREATE");
-
-	//std::string searchdir = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_";
 
 	std::vector<int> runs;
 	for(int i=std::stoi(start); i<=std::stoi(stop); i++)
@@ -67,13 +70,11 @@ void ChainFiles(std::string start, std::string stop)
 	
 	TChain* chainer = new TChain("Iris", "Iris");
 
-	std::string filename;
 	std::cout<<"Merging ROOT files..."<<std::endl;
 	for(auto run : runs)
 	{
-		//filename = searchdir+std::to_string(run)+".root";
-		filename = std::printf("/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_%03d.root", run);
-		chainer->Add(filename.c_str());
+		n = std::sprintf(filename, "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_%03d.root", run);
+		chainer->Add(filename);
 		std::cout<<"Added file "<<filename<<std::endl;
 	}
 
@@ -86,7 +87,7 @@ void ChainFiles(std::string start, std::string stop)
 void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std::string stop)
 {
 	std::string hsuffix = "seg"+start+"-"+stop;
-	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+std::to_string(start)+"-"+std::to_string(stop)+".root";
+	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
 	std::cout<<"\nProcessing data in "<<infilename<<std::endl;
 
 	//detach histograms from input directory
@@ -115,17 +116,43 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 		auto ydchan = (*detReader)->TYdChannel;
 
 		//make histograms
-		for(size_t i=0; i<sd1E.size(); i++)
+		for(size_t i=0; i<ydadc.size(); i++)
 		{
+			//3 problem channels
+			if(ydchan[i]==100)
+			{
+				name = "h_ch100_"+hsuffix;
+				//title = hprefix+"";
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==102)
+			{
+				name = "h_ch102_"+hsuffix;
+				//title = hprefix+"";
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
 			if(ydchan[i]==105)
 			{
 				name = "h_ch105_"+hsuffix;
 				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
+			//other channels on same Yd sector
+			if(ydchan[i]==99)
+			{
+				name = "h_ch099_"+hsuffix;
+				//title = hprefix+"";
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==108)
+			{
+				name = "h_ch108_"+hsuffix;
+				//title = hprefix+"";
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
 		}
 		nloop++;
-		//std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
+		std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
 	}
 	std::cout<<"Finished PlotLoop()"<<std::endl;
 	infile->Close();
@@ -134,10 +161,11 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 
 void Run_Plotter()
 {
+	bool chainFlag = false;
 	bool debugFlag = false;
 	//for MyFill & PlotLoop functions
 	std::string name;
-	std::unordered_map<std::string, TH2*> histMap;
+	std::unordered_map<std::string, TH1*> histMap;
 	std::string suffix;
 
 	//output file
@@ -147,18 +175,18 @@ void Run_Plotter()
 	TFile* outputfile = TFile::Open(out_filename.c_str(),"RECREATE");
 
 	//chain & plot segments
-	ChainFiles("000","064");
+	if(chainFlag)ChainFiles("000","064");
 	PlotLoop(histMap,"000","064");
 
-	ChainFiles("065","110");
+	if(chainFlag)ChainFiles("065","110");
 	PlotLoop(histMap,"065","110");
 
-	ChainFiles("111","114");
+	if(chainFlag)ChainFiles("111","114");
 	PlotLoop(histMap,"111","114");
 
 	std::cout<<"\nDrawing..."<<endl;
 
-	//plot Yd-CsI particle ID
+	//plot canvas 1: ch105
 	TCanvas *c1 = new TCanvas("c1");
 	TLegend *l1 = new TLegend(0.75,0.75,0.88,0.88);
 	//range 1
