@@ -1,5 +1,8 @@
 /*
 	Plotting gain shift during alpha calibration run 12566
+
+	Keilah Davis
+	22 July 2026
 */
 
 // add treeIRIS include directory to include path
@@ -13,7 +16,6 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <TH2.h>
 #include <TTreeReader.h>
 #include <TTreeReaderValue.h>
-//#include "TStyle.h"
 
 #include "IDet.h"
 #include "IScaler.h"
@@ -62,14 +64,15 @@ void ChainFiles(std::string start, std::string stop)
 	std::string outname = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
 	TFile* output = TFile::Open(outname.c_str(), "RECREATE");
 
+	//vector of all segment numbers
 	std::vector<int> runs;
 	for(int i=std::stoi(start); i<=std::stoi(stop); i++)
 	{
 		runs.push_back(i); 
 	}
 	
+	//loop over all files
 	TChain* chainer = new TChain("Iris", "Iris");
-
 	std::cout<<"Merging ROOT files..."<<std::endl;
 	for(auto run : runs)
 	{
@@ -118,43 +121,74 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 		//make histograms
 		for(size_t i=0; i<ydadc.size(); i++)
 		{
-			//3 problem channels
+			// 3 problem channels
 			if(ydchan[i]==100)
 			{
 				name = "h_ch100_"+hsuffix;
-				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
 			if(ydchan[i]==102)
 			{
 				name = "h_ch102_"+hsuffix;
-				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
 			if(ydchan[i]==105)
 			{
 				name = "h_ch105_"+hsuffix;
-				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
-			//other channels on same Yd sector
+			// other channels on same Yd sector 7
 			if(ydchan[i]==99)
 			{
 				name = "h_ch099_"+hsuffix;
-				//title = hprefix+"";
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
 			if(ydchan[i]==108)
 			{
 				name = "h_ch108_"+hsuffix;
-				//title = hprefix+"";
+				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+			}
+			// other channels on other Yd sectors
+			if(ydchan[i]==15)
+			{
+				name = "h_ch015_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+			}
+			if(ydchan[i]==25)
+			{
+				name = "h_ch025_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+			}
+			if(ydchan[i]==35)
+			{
+				name = "h_ch035_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==50)
+			{
+				name = "h_ch050_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==70)
+			{
+				name = "h_ch070_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==85)
+			{
+				name = "h_ch085_"+hsuffix;
+				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+			}
+			if(ydchan[i]==120)
+			{
+				name = "h_ch120_"+hsuffix;
 				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
 			}
 		}
 		nloop++;
 		std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
 	}
-	std::cout<<"Finished PlotLoop()"<<std::endl;
+	std::cout<<"\nFinished PlotLoop()"<<std::endl;
 	infile->Close();
 	delete infile;
 }
@@ -187,8 +221,8 @@ void Run_Plotter()
 	std::cout<<"\nDrawing..."<<endl;
 
 	//plot canvas 1: ch105
-	TCanvas *c1 = new TCanvas("c1");
-	TLegend *l1 = new TLegend(0.75,0.75,0.88,0.88);
+	TCanvas *c1 = new TCanvas("c1","Yd Channel 105");
+	TLegend *l1 = new TLegend(0.70,0.70,0.88,0.88);
 	//range 1
 	name = "h_ch105_seg000-064";
 	auto iter = histMap.find(name);
@@ -227,6 +261,132 @@ void Run_Plotter()
 	outputfile->cd();
 	c1->Write();
 	c1->Close();
+
+	//plot canvas 2: ch102
+	TCanvas *c2 = new TCanvas("c2","Yd Channel 102");
+	TLegend *l2 = new TLegend(0.70,0.70,0.88,0.88);
+	//range 1
+	name = "h_ch102_seg000-064";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(1);
+		c2->cd();
+		l2->AddEntry(histo,"seg 000-064");
+		histo->Draw();
+	}
+	//range 2
+	name = "h_ch102_seg065-110";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(4);
+		c2->cd();
+		l2->AddEntry(histo,"seg 065-110");
+		histo->Draw("same");
+	}
+	//range 3
+	name = "h_ch102_seg111-114";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(2);
+		c2->cd();
+		l2->AddEntry(histo,"seg 111-114");
+		histo->Draw("same");
+	}
+	//finish & save
+	l2->Draw();
+	outputfile->cd();
+	c2->Write();
+	c2->Close();
+
+	//plot canvas 3: ch100
+	TCanvas *c3 = new TCanvas("c3","Yd Channel 100");
+	TLegend *l3 = new TLegend(0.70,0.70,0.88,0.88);
+	//range 1
+	name = "h_ch100_seg000-064";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(1);
+		c3->cd();
+		l3->AddEntry(histo,"seg 000-064");
+		histo->Draw();
+	}
+	//range 2
+	name = "h_ch100_seg065-110";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(4);
+		c3->cd();
+		l3->AddEntry(histo,"seg 065-110");
+		histo->Draw("same");
+	}
+	//range 3
+	name = "h_ch100_seg111-114";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(2);
+		c3->cd();
+		l3->AddEntry(histo,"seg 111-114");
+		histo->Draw("same");
+	}
+	//finish & save
+	l3->Draw();
+	outputfile->cd();
+	c3->Write();
+	c3->Close();
+
+	//plot canvas 4: ch015
+	TCanvas *c4 = new TCanvas("c4","Yd Channel 015");
+	TLegend *l4 = new TLegend(0.70,0.70,0.88,0.88);
+	//range 1
+	name = "h_ch015_seg000-064";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(1);
+		c4->cd();
+		l4->AddEntry(histo,"seg 000-064");
+		histo->Draw();
+	}
+	//range 2
+	name = "h_ch015_seg065-110";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(4);
+		c4->cd();
+		l4->AddEntry(histo,"seg 065-110");
+		histo->Draw("same");
+	}
+	//range 3
+	name = "h_ch015_seg111-114";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetLineColor(2);
+		c4->cd();
+		l4->AddEntry(histo,"seg 111-114");
+		histo->Draw("same");
+	}
+	//finish & save
+	l4->Draw();
+	outputfile->cd();
+	c4->Write();
+	c4->Close();
 
 	std::cout<<"\nFinished"<<std::endl;
 	//write histograms
