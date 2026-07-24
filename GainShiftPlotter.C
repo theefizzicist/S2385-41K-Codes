@@ -54,7 +54,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 	}
 }
 
-void ChainFiles(std::string start, std::string stop)
+void ChainFiles(std::string start, std::string stop) //TODO: add run number
 {
 	//variables for sprintf
 	int n;
@@ -87,7 +87,7 @@ void ChainFiles(std::string start, std::string stop)
 	
 }
 
-void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std::string stop)
+void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std::string stop) //TODO: add run number
 {
 	std::string hsuffix = "seg"+start+"-"+stop;
 	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
@@ -193,7 +193,100 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 	delete infile;
 }
 
-void Run_Plotter()
+void PlotSummary(std::unordered_map<std::string, TH1*>& map, int runNumber, std::string start, std::string stop)
+{
+	//detach histograms from input directory
+	TH1::AddDirectory(false);
+
+	//variables for sprintf
+	int n;
+	char infilename[100];
+	char chNum[10];
+	//for MyFill functions
+	std::string name;
+
+	//vector of all segment numbers
+	std::vector<int> runs;
+	for(int i=std::stoi(start); i<=std::stoi(stop); i++)
+	{
+		runs.push_back(i); 
+	}
+
+	int binsx, binsy;
+	double minx, maxx, miny, maxy;
+	if(runNumber==12566)
+	{
+		binsx = 115;
+		minx = 0;
+		maxx = 115;
+		binsy = 500;
+		miny = 800;
+		maxy = 1300;
+	}
+	else if(runNumber==11980)
+	{
+		binsx = 47;
+		minx = 0;
+		maxx = 47;
+		binsy = 800;
+		miny = 1200;
+		maxy = 2000;
+	}
+	else
+	{
+		binsx = 21;
+		minx = 0;
+		maxx = 21;
+		binsy = 4096;
+		miny = 0;
+		maxy = 4096;
+	}
+	
+	//loop over all files
+	for(auto run : runs)
+	{
+		n = std::sprintf(infilename, "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d_%03d.root", runNumber, run);
+		std::cout<<"\nProcessing data in "<<infilename<<std::endl;
+		//open file
+		TFile* infile = TFile::Open(infilename,"READ");
+		if(infile == nullptr || !infile->IsOpen())
+		{
+			std::cout<<"ERROR: Could not find file "<<infile<<". Skipping.\n"<<std::endl;
+			delete infile;
+			return;
+		}
+		//initialize TTreeReader
+		TTreeReader* reader = new TTreeReader("Iris",infile);
+		TTreeReaderValue<IDet>* detReader = new TTreeReaderValue<IDet>(*reader, "det");
+
+		//loop over all entries
+		double nloop = 0;
+		auto nevents = reader->GetEntries();
+		while(reader->Next())
+		{
+			//store values
+			auto ydadc = (*detReader)->TYdADC;
+			auto ydchan = (*detReader)->TYdChannel;
+
+			//make histograms
+			for(size_t i=0; i<ydadc.size(); i++)
+			{
+				n = std::sprintf(chNum, "%03d", ydchan[i]);
+				name = "h_SummaryHistogram_ch";
+				name += chNum; 
+				MyFill(map,name,"Raw Yd alpha energy vs. Segment number;segment;Yd ADC",binsx,minx,maxx,binsy,miny,maxy,run,ydadc[i]);
+			}
+			nloop++;
+			std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
+		}
+		std::cout<<std::endl;
+		infile->Close();
+		delete infile;
+	}
+	std::cout<<"Finished PlotSummary()"<<std::endl;
+}
+
+void Run_Plotter(int runNumber)
 {
 	bool chainFlag = false;
 	bool debugFlag = false;
@@ -203,22 +296,37 @@ void Run_Plotter()
 	std::string suffix;
 
 	//output file
-	std::string out_filename = "/home/jenn/keilah/S2385_41K/Calibrations/histo_tree012566_alphas_raw.root";
+	std::string out_filename = "/home/jenn/keilah/S2385_41K/Calibrations/histo_tree0"+std::to_string(runNumber)+"_alphas_raw.root";
 	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
 	//create output file
 	TFile* outputfile = TFile::Open(out_filename.c_str(),"RECREATE");
 
-	//chain & plot segments
-	if(chainFlag)ChainFiles("000","064");
-	PlotLoop(histMap,"000","064");
+	if(runNumber==12566)
+	{
+		//summary histogram
+		PlotSummary(histMap,runNumber,"000","114");
+		//chain & plot segments
+		//if(chainFlag)ChainFiles("000","064");
+		//PlotLoop(histMap,"000","064");
 
-	if(chainFlag)ChainFiles("065","110");
-	PlotLoop(histMap,"065","110");
+		//if(chainFlag)ChainFiles("065","110");
+		//PlotLoop(histMap,"065","110");
 
-	if(chainFlag)ChainFiles("111","114");
-	PlotLoop(histMap,"111","114");
+		//if(chainFlag)ChainFiles("111","114");
+		//PlotLoop(histMap,"111","114");
+	}
+	else if(runNumber==11980)
+	{
+		PlotSummary(histMap,runNumber,"000","046");
+	}
+	else
+	{
+		PlotSummary(histMap,runNumber,"000","020");
+	}
 
 	std::cout<<"\nDrawing..."<<endl;
+
+	//TODO: turn this into a function so it's easier to modify for other runs? only if actually necessary...
 
 	//plot canvas 1: ch105
 	TCanvas *c1 = new TCanvas("c1","Yd Channel 105");
@@ -398,7 +506,7 @@ void Run_Plotter()
 }
 
 // main function
-void GainShiftPlotter()
+void GainShiftPlotter(int runNum)
 {
-	Run_Plotter();
+	Run_Plotter(runNum);
 }
