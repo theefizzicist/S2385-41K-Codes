@@ -41,7 +41,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 		map[name] = histo;
 	}
 }
-void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name, const std::string& title, int binsx, double minx, double maxx, int binsy, double miny, double maxy, double valuex, double valuey)
+void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int binsx, double minx, double maxx, int binsy, double miny, double maxy, double valuex, double valuey)
 {
 	auto iter = map.find(name);
 	if(iter != map.end())
@@ -149,9 +149,9 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
 			}
 			// other channels on other Yd sectors
-			if(ydchan[i]==15)
+			if(ydchan[i]==10)
 			{
-				name = "h_ch015_"+hsuffix;
+				name = "h_ch010_"+hsuffix;
 				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
 			}
 			if(ydchan[i]==25)
@@ -346,11 +346,11 @@ void Run_Plotter()
 	c3->Write();
 	c3->Close();
 
-	//plot canvas 4: ch015
-	TCanvas *c4 = new TCanvas("c4","Yd Channel 015");
+	//plot canvas 4: ch010
+	TCanvas *c4 = new TCanvas("c4","Yd Channel 010");
 	TLegend *l4 = new TLegend(0.70,0.70,0.88,0.88);
 	//range 1
-	name = "h_ch015_seg000-064";
+	name = "h_ch010_seg000-064";
 	iter = histMap.find(name);
 	if(iter != histMap.end())
 	{
@@ -361,7 +361,7 @@ void Run_Plotter()
 		histo->Draw();
 	}
 	//range 2
-	name = "h_ch015_seg065-110";
+	name = "h_ch010_seg065-110";
 	iter = histMap.find(name);
 	if(iter != histMap.end())
 	{
@@ -372,7 +372,7 @@ void Run_Plotter()
 		histo->Draw("same");
 	}
 	//range 3
-	name = "h_ch015_seg111-114";
+	name = "h_ch010_seg111-114";
 	iter = histMap.find(name);
 	if(iter != histMap.end())
 	{
