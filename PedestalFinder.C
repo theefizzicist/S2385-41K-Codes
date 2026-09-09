@@ -40,15 +40,18 @@ void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name,
 	}
 }
 
-// get peak center from fit (gaussian for now...)
-void FitLoop(TFile* output, std::unordered_map<std::string, TH2*>& hMap, std::vector<double>& chanVec, std::vector<double>& pedestalVec, std::vector<double>& sigmaVec, std::string detector, int nchan, int shiftchan)
+// get peak center from fit (gaussian for now...) & write to txt file
+void FitLoop(int runNumber, TFile* outroot, std::unordered_map<std::string, TH2*>& hMap, std::string detector, int nchan, int shiftchan)
 {
+	//filenames
+	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_"+detector+"_tree0"+std::to_string(runNumber)+".txt";
 	//variables
 	TH1D *hProj;
 	std::string name, cname, ctitle;
-	std::vector<double> tempChanNum(nchan);
-	std::vector<double> tempPedestal(nchan);
-	std::vector<double> tempSigma(nchan);
+	//vectors for output txt file
+	std::vector<double> chanNum(nchan); //global channel
+	std::vector<double> pedestal(nchan); //mean
+	std::vector<double> sigma(nchan); //sigma (std. dev.)
 	//find histogram
 	name = "h_"+detector+"_adc_vs_chan";
 	auto iter = hMap.find(name);
@@ -76,7 +79,7 @@ void FitLoop(TFile* output, std::unordered_map<std::string, TH2*>& hMap, std::ve
 		//fit the projection with a gaussian
 		TFitResultPtr thisfit = hProj->Fit("gaus","SQ"); //S: save fit, L: log likelihood, Q: don't print fit
 		gStyle->SetOptFit(1); //TODO: why fit not shown on all canvases?
-		output->cd(); //START HERE: how to handle this? make a map or object to store canvases and write them all at the end??
+		outroot->cd();
 		canvas->Write();
 		canvas->Close();
 
@@ -84,21 +87,39 @@ void FitLoop(TFile* output, std::unordered_map<std::string, TH2*>& hMap, std::ve
 		int fitstatus = thisfit; //status = 0 if the fit is OK
 		if(!fitstatus)
 		{
-			tempChanNum[i] = i+shiftchan;
-			tempPedestal[i] = thisfit->Parameter(1);
-			//tempSigma[i] = thisfit->Parameter(2);
+			chanNum[i] = i+shiftchan;
+			pedestal[i] = thisfit->Parameter(1);
+			//sigma[i] = thisfit->Parameter(2);
 		}
 		else
 		{
-			tempChanNum[i] = i+shiftchan;
-			tempPedestal[i] = -100.;
-			//tempSigma[i] = -100.;
+			chanNum[i] = i+shiftchan;
+			pedestal[i] = -100.;
+			//sigma[i] = -100.;
 		}
 	}
-	//fill storage vectors
-	chanVec.insert(chanVec.end(), tempChanNum.begin(), tempChanNum.end());
-	pedestalVec.insert(pedestalVec.end(), tempPedestal.begin(), tempPedestal.end());
-	//sigmaVec.insert(sigmaVec.end(), tempSigma.begin(), tempSigma.end());
+
+	//std::cout<<"Done: Fitting projections for "<<detector<<std::endl;
+
+	// output to text file: 2 columns with channel number and peak center
+	std::ofstream outtxt(outtxt_filename);
+	if (!outtxt.is_open())
+	{
+	    std::cerr<<"\nUnable to open file "<<outtxt_filename<<std::endl;
+	    return;
+	}
+	outtxt << "ch\tpedestal\n";
+	for(int i=0; i<chanNum.size(); i++)
+	{
+		outtxt << chanNum[i] << "\t" << pedestal[i] << "\n";
+	}
+	outtxt.close();
+	std::cout<<"Done: Writing pedestals to file for "<<detector<<std::endl;
+
+	//clear vectors
+	chanNum.clear();
+	pedestal.clear();
+	sigma.clear();
 }
 
 void Run_Finder(int runNumber)
@@ -111,7 +132,6 @@ void Run_Finder(int runNumber)
 	//filenames
 	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
 	std::string output_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".root";
-	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".txt";
 
 	std::cout<<"\nProcessing data in "<<input_filename<<std::endl;
 	std::cout<<"Writing pedestals to "<<output_filename<<"\n"<<std::endl;
@@ -202,10 +222,6 @@ void Run_Finder(int runNumber)
 	std::cout<<"Done: ADC vs. channel histograms"<<std::endl;
 
 	// TODO: clean up comments
-	//vectors for output txt file
-	std::vector<double> chanNum; //global chanel
-	std::vector<double> pedestal; //mean
-	std::vector<double> sigma; //sigma (std. dev.)
 
 	/* KEY: detector, nchan, shiftchan
 	 * csi1 channels 0-15 -> 32-47
@@ -216,30 +232,13 @@ void Run_Finder(int runNumber)
 	 * sd1s channels 0-31 -> 160-191
 	 * yd channels  0-127 -> 192-319
 	 */
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"csi1",16,32);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"csi2",16,48);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd2r",24,64);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd2s",32,96);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd1r",24,128);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd1s",32,160);
-	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"yd",128,192);
-
-	std::cout<<"Done: Fitting projections"<<std::endl;
-
-	// output to text file: 2 columns with channel number and peak center
-	std::ofstream outtxt(outtxt_filename);
-	if (!outtxt.is_open())
-	{
-	    std::cerr<<"\nUnable to open file "<<outtxt_filename<<std::endl;
-	    return;
-	}
-	outtxt << "ch\tpedestal\n";
-	for(int i=0; i<chanNum.size(); i++)
-	{
-		outtxt << chanNum[i] << "\t" << pedestal[i] << "\n";
-	}
-	outtxt.close();
-	std::cout<<"Done: Writing pedestals to file"<<std::endl;
+	FitLoop(runNumber,outfile,histMap,"csi1",16,32);
+	FitLoop(runNumber,outfile,histMap,"csi2",16,48);
+	FitLoop(runNumber,outfile,histMap,"sd2r",24,64);
+	FitLoop(runNumber,outfile,histMap,"sd2s",32,96);
+	FitLoop(runNumber,outfile,histMap,"sd1r",24,128);
+	FitLoop(runNumber,outfile,histMap,"sd1s",32,160);
+	FitLoop(runNumber,outfile,histMap,"yd",128,192);
 
 	std::cout<<"\nFinished"<<std::endl;
 	//write histograms
