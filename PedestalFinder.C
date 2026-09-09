@@ -40,6 +40,67 @@ void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name,
 	}
 }
 
+// get peak center from fit (gaussian for now...)
+void FitLoop(TFile* output, std::unordered_map<std::string, TH2*>& hMap, std::vector<double>& chanVec, std::vector<double>& pedestalVec, std::vector<double>& sigmaVec, std::string detector, int nchan, int shiftchan)
+{
+	//variables
+	TH1D *hProj;
+	std::string name, cname, ctitle;
+	std::vector<double> tempChanNum(nchan);
+	std::vector<double> tempPedestal(nchan);
+	std::vector<double> tempSigma(nchan);
+	//find histogram
+	name = "h_"+detector+"_adc_vs_chan";
+	auto iter = hMap.find(name);
+	if(iter==hMap.end())
+	{
+		std::cout<<"\n ERROR: cannot find histogram with name: "<<name<<std::endl;
+		return;
+	}
+	auto histo = iter->second;
+
+	//loop over all channels
+	for(int i=0; i<nchan; i++)
+	{
+		/*
+		 * histogram bin = i+1
+		 * global channel = i+shiftchan
+		 */
+		cname = "c_"+detector+"_"+std::to_string(i);
+		ctitle = "pedestal: "+detector+" channel "+std::to_string(i)+", global chan "+std::to_string(i+shiftchan);
+		TCanvas *canvas = new TCanvas(cname.c_str(),ctitle.c_str()); //TODO: option to not open hundreds of canvases?
+		canvas->cd();
+		//get the Y projection of one bin
+		hProj = histo->ProjectionY("",i+1,i+1);
+		hProj->SetTitle(ctitle.c_str());
+		//fit the projection with a gaussian
+		TFitResultPtr thisfit = hProj->Fit("gaus","SQ"); //S: save fit, L: log likelihood, Q: don't print fit
+		gStyle->SetOptFit(1); //TODO: why fit not shown on all canvases?
+		output->cd(); //START HERE: how to handle this? make a map or object to store canvases and write them all at the end??
+		canvas->Write();
+		canvas->Close();
+
+		//fill arrays with fit parameters & shift channel number to correct starting value
+		int fitstatus = thisfit; //status = 0 if the fit is OK
+		if(!fitstatus)
+		{
+			tempChanNum[i] = i+shiftchan;
+			tempPedestal[i] = thisfit->Parameter(1);
+			//tempSigma[i] = thisfit->Parameter(2);
+		}
+		else
+		{
+			tempChanNum[i] = i+shiftchan;
+			tempPedestal[i] = -100.;
+			//tempSigma[i] = -100.;
+		}
+	}
+	//fill storage vectors
+	chanVec.insert(chanVec.end(), tempChanNum.begin(), tempChanNum.end());
+	pedestalVec.insert(pedestalVec.end(), tempPedestal.begin(), tempPedestal.end());
+	//sigmaVec.insert(sigmaVec.end(), tempSigma.begin(), tempSigma.end());
+}
+
 void Run_Finder(int runNumber)
 {
 	bool debugFlag = false;
@@ -141,80 +202,44 @@ void Run_Finder(int runNumber)
 	std::cout<<"Done: ADC vs. channel histograms"<<std::endl;
 
 	// TODO: clean up comments
-	// use TSpectrum to find peak (maybe give some min and max search range or reasonable starting value)
-	// first look at peak center (bin) vs. fit center and pick the more reasonable
-	// (maybe output both to start and ask for feedback on which is more reasonable and how much it actually matters)
-	// (also what fit? start with gaussian...)
-	TH1D *hProj;
-	const int nchan = 128; //number of channsl (128 for yd)
-	int shiftchan = 192;
-	double chanNum[nchan];
-	double pedestal[nchan]; //mean
-	double sigma[nchan]; //sigma (std. dev.)
-	std::string cname, ctitle;
+	//vectors for output txt file
+	std::vector<double> chanNum; //global chanel
+	std::vector<double> pedestal; //mean
+	std::vector<double> sigma; //sigma (std. dev.)
 
-	//find yd histogram
-	name = "h_yd_adc_vs_chan";
-	auto iter = histMap.find(name);
-	auto histo = iter->second;
-	//TH2F* histo = iter->second;
-	//auto wronghisto = iter->second;
-	//TH2* histo = wronghisto->Clone();
-	//TH2F* histo;
-	//histo->Add(wronghisto);
-	//loop over all channels for that detector
-	for(int i=0; i<128; i++)
-	{
-		/*
-		 * Yd channels 0-127 -> 192-319
-		 * histogram bin = i+1
-		 * global channel = i+192
-		 */
-		cname = "c_yd_"+std::to_string(i);
-		ctitle = "pedestal: Yd channel "+std::to_string(i)+", global chan "+std::to_string(i+192);
-		TCanvas *canvas = new TCanvas(cname.c_str(),ctitle.c_str());
-		canvas->cd();
-		//get the Y projection of one bin
-		hProj = histo->ProjectionY("",i+1,i+1);
-		hProj->SetTitle(ctitle.c_str());
-		//fit the projection with a gaussian
-		TFitResultPtr thisfit = hProj->Fit("gaus","SQ"); //S: save fit, L: log likelihood, Q: don't print fit
-		gStyle->SetOptFit(1); //TODO: why fit not shown on all canvases?
-		outfile->cd();
-		canvas->Write();
-		canvas->Close();
+	/* KEY: detector, nchan, shiftchan
+	 * csi1 channels 0-15 -> 32-47
+	 * csi2 channels 0-15 -> 48-63
+	 * sd2r channels 0-23 -> 64-87
+	 * sd2s channels 0-31 -> 96-127
+	 * sd1r channels 0-23 -> 128-151
+	 * sd1s channels 0-31 -> 160-191
+	 * yd channels  0-127 -> 192-319
+	 */
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"csi1",16,32);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"csi2",16,48);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd2r",24,64);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd2s",32,96);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd1r",24,128);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"sd1s",32,160);
+	FitLoop(outfile,histMap,chanNum,pedestal,sigma,"yd",128,192);
 
-		//fill arrays with fit parameters & shift channel number to correct starting value
-		int fitstatus = thisfit; //status = 0 if the fit is OK
-		if(!fitstatus)
-		{
-			chanNum[i] = i+192;
-			pedestal[i] = thisfit->Parameter(1);
-			//sigma[i] = thisfit->Parameter(2);
-		}
-		else
-		{
-			chanNum[i] = i+192;
-			pedestal[i] = -100.;
-			//sigma[i] = -100.;
-		}
-	}
 	std::cout<<"Done: Fitting projections"<<std::endl;
 
 	// output to text file: 2 columns with channel number and peak center
-	std::ofstream output(outtxt_filename);
-	if (!output.is_open())
+	std::ofstream outtxt(outtxt_filename);
+	if (!outtxt.is_open())
 	{
 	    std::cerr<<"\nUnable to open file "<<outtxt_filename<<std::endl;
 	    return;
 	}
-	output << "ch\tpedestal\n";
-	for(int i=0; i<128; i++)
+	outtxt << "ch\tpedestal\n";
+	for(int i=0; i<chanNum.size(); i++)
 	{
-		output << chanNum[i] << "\t" << pedestal[i] << "\n";
+		outtxt << chanNum[i] << "\t" << pedestal[i] << "\n";
 	}
-	output.close();
-	std::cout<<"Done: Write pedestals to file"<<std::endl;
+	outtxt.close();
+	std::cout<<"Done: Writing pedestals to file"<<std::endl;
 
 	std::cout<<"\nFinished"<<std::endl;
 	//write histograms
