@@ -26,19 +26,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
 
 // helper functions for creating/filling histograms
-/*void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
-{
-	auto iter = map.find(name);
-	if(iter != map.end())
-		iter->second->Fill(value);
-	else
-	{
-		TH1F* histo = new TH1F(name.c_str(), title.c_str(), bins, min, max);
-		histo->Fill(value);
-		map[name] = histo;
-	}
-}*/
-//TODO: only allowing TH2 objects for now; ProjectionY member function fails if TH1*
+// only allowing TH2 objects for now; ProjectionY member function fails if TH1*
 void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name, const std::string& title, int binsx, double minx, double maxx, int binsy, double miny, double maxy, double valuex, double valuey)
 {
 	auto iter = map.find(name);
@@ -65,7 +53,7 @@ void Run_Finder(int runNumber)
 	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".txt";
 
 	std::cout<<"\nProcessing data in "<<input_filename<<std::endl;
-	std::cout<<"Writing pedestals to "<<output_filename<<std::endl;
+	std::cout<<"Writing pedestals to "<<output_filename<<"\n"<<std::endl;
 
 	//input file
 	TFile* infile = TFile::Open(input_filename.c_str(),"READ");
@@ -89,7 +77,8 @@ void Run_Finder(int runNumber)
 	{
 		//store raw energy
 		auto ydADC = (*detReader)->TYdADC;
-		auto csiADC = (*detReader)->TCsI1ADC;
+		auto csi1ADC = (*detReader)->TCsI1ADC;
+		auto csi2ADC = (*detReader)->TCsI2ADC;
 		auto sd1sADC = (*detReader)->TSd1sADC;
 		auto sd1rADC = (*detReader)->TSd1rADC;
 		auto sd2sADC = (*detReader)->TSd2sADC;
@@ -97,7 +86,8 @@ void Run_Finder(int runNumber)
 		auto ssbADC = (*detReader)->TSSBADC;
 		//store channel
 		auto ydChan = (*detReader)->TYdChannel;
-		auto csiChan = (*detReader)->TCsI1Channel;
+		auto csi1Chan = (*detReader)->TCsI1Channel;
+		auto csi2Chan = (*detReader)->TCsI2Channel;
 		auto sd1sChan = (*detReader)->TSd1sChannel;
 		auto sd1rChan = (*detReader)->TSd1rChannel;
 		auto sd2sChan = (*detReader)->TSd2sChannel;
@@ -110,10 +100,15 @@ void Run_Finder(int runNumber)
 			name = "h_yd_adc_vs_chan";
 			MyFill(histMap,name,"Yd ADC pedestal vs. channel;Yd Channel;Yd ADC",128,0,128,40,0,40,ydChan[i],ydADC[i]);
 		}
-		for(size_t i=0; i<csiADC.size(); i++)
+		for(size_t i=0; i<csi1ADC.size(); i++)
 		{
-			name = "h_csi_adc_vs_chan";
-			MyFill(histMap,name,"CsI1 ADC pedestal vs. channel;CsI1 Channel;CsI1 ADC",16,0,16,60,0,60,csiChan[i],csiADC[i]);
+			name = "h_csi1_adc_vs_chan";
+			MyFill(histMap,name,"CsI1 ADC pedestal vs. channel;CsI1 Channel;CsI1 ADC",16,0,16,60,0,60,csi1Chan[i],csi1ADC[i]);
+		}
+		for(size_t i=0; i<csi2ADC.size(); i++)
+		{
+			name = "h_csi2_adc_vs_chan";
+			MyFill(histMap,name,"CsI2 ADC pedestal vs. channel;CsI2 Channel;CsI2 ADC",16,0,16,60,0,60,csi2Chan[i],csi2ADC[i]);
 		}
 		for(size_t i=0; i<sd1sADC.size(); i++)
 		{
@@ -136,6 +131,7 @@ void Run_Finder(int runNumber)
 			MyFill(histMap,name,"Sd2r ADC pedestal vs. channel;Sd2r Channel;Sd2r ADC",24,0,24,40,0,40,sd2rChan[i],sd2rADC[i]);
 		}
 		//only one channel
+		//TODO: make it 2D plot for simplicity??
 		//name = "h_ssb_adc";
 		//MyFill(histMap,name,"SSB ADC pedestal vs. channel;SSB Channel;SSB ADC",40,0,40,ssbADC);
 
