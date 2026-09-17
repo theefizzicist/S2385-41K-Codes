@@ -6,7 +6,7 @@
 */
 
 // add treeIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
+R__ADD_INCLUDE_PATH(/home/keilah/keilah/treeIRIS/include)
 
 #include <TROOT.h>
 #include <TChain.h>
@@ -26,7 +26,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <unordered_map>
 #include <algorithm>
 
-R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
+R__LOAD_LIBRARY(/home/keilah/keilah/treeIRIS/lib/libTEvent.so);
 
 // helper functions for creating/filling histograms
 void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
@@ -61,7 +61,7 @@ void ChainFiles(std::string start, std::string stop) //TODO: add run number
 	char filename[100];
 
 	//output file
-	std::string outname = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
+	std::string outname = "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
 	TFile* output = TFile::Open(outname.c_str(), "RECREATE");
 
 	//vector of all segment numbers
@@ -76,7 +76,7 @@ void ChainFiles(std::string start, std::string stop) //TODO: add run number
 	std::cout<<"Merging ROOT files..."<<std::endl;
 	for(auto run : runs)
 	{
-		n = std::sprintf(filename, "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_%03d.root", run);
+		n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_%03d.root", run);
 		chainer->Add(filename);
 		std::cout<<"Added file "<<filename<<std::endl;
 	}
@@ -90,7 +90,7 @@ void ChainFiles(std::string start, std::string stop) //TODO: add run number
 void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std::string stop) //TODO: add run number
 {
 	std::string hsuffix = "seg"+start+"-"+stop;
-	std::string infilename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
+	std::string infilename = "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree012566_"+start+"-"+stop+".root";
 	std::cout<<"\nProcessing data in "<<infilename<<std::endl;
 
 	//detach histograms from input directory
@@ -245,7 +245,7 @@ void PlotSummary(std::unordered_map<std::string, TH1*>& map, int runNumber, std:
 	//loop over all files
 	for(auto run : runs)
 	{
-		n = std::sprintf(infilename, "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d_%03d.root", runNumber, run);
+		n = std::sprintf(infilename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d_%03d.root", runNumber, run);
 		std::cout<<"\nProcessing data in "<<infilename<<std::endl;
 		//open file
 		TFile* infile = TFile::Open(infilename,"READ");
@@ -296,7 +296,7 @@ void Run_Plotter(int runNumber)
 	std::string suffix;
 
 	//output file
-	std::string out_filename = "/home/jenn/keilah/S2385_41K/Calibrations/histo_tree0"+std::to_string(runNumber)+"_alphas_raw.root";
+	std::string out_filename = "/home/keilah/keilah/S2385_41K/Calibrations/histo_tree0"+std::to_string(runNumber)+"_alphas_raw.root";
 	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
 	//create output file
 	TFile* outputfile = TFile::Open(out_filename.c_str(),"RECREATE");

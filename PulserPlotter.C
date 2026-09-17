@@ -6,7 +6,7 @@
 */
 
 // add treeIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
+R__ADD_INCLUDE_PATH(/home/keilah/keilah/treeIRIS/include)
 
 #include <TROOT.h>
 #include <TFile.h>
@@ -26,7 +26,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <unordered_map>
 #include <algorithm>
 
-R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
+R__LOAD_LIBRARY(/home/keilah/keilah/treeIRIS/lib/libTEvent.so);
 
 //TODO: haven't started yet. all functions are placeholders...
 
@@ -64,7 +64,7 @@ void PlotLoop(int runNum, std::vector<float>& vRun, std::vector<float>& vYdChan,
 	//variables for MyFill function
 	std::unordered_map<std::string, TH1*> histMap;
 
-	n = std::sprintf(filename, "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d.root", runNum);
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d.root", runNum);
 	std::cout<<"\n-> Processing data in "<<filename<<std::endl;
 
 	//TODO: do I want histograms to persist? or delete when file is closed?
@@ -105,7 +105,7 @@ void PlotLoop(int runNum, std::vector<float>& vRun, std::vector<float>& vYdChan,
 	std::cout<<std::endl;
 
 	//open output file
-	n = std::sprintf(filename, "/home/jenn/keilah/S2385_41K/Calibrations/pulsers_tree%06d.txt", runNum);
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pulsers_tree%06d.txt", runNum);
 	std::ofstream output(filename);
 	//add header row
 	output<<"ch\tpeak\n";
@@ -144,7 +144,7 @@ void Run_Plotter()
 	bool debugFlag = false;
 
 	//output file
-	std::string out_filename = "/home/jenn/keilah/S2385_41K/Calibrations/histo_pulser_raw.root";
+	std::string out_filename = "/home/keilah/keilah/S2385_41K/Calibrations/histo_pulser_raw.root";
 	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
 	//create output file
 	TFile* outputfile = TFile::Open(out_filename.c_str(),"RECREATE");

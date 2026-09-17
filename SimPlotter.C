@@ -3,7 +3,7 @@
 */
 
 // add SimIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/jenn/keilah/SimIRIS/include)
+R__ADD_INCLUDE_PATH(/home/keilah/keilah/SimIRIS/include)
 
 #include <TROOT.h>
 #include <TFile.h>
@@ -25,7 +25,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/SimIRIS/include)
 #include <unordered_map>
 #include <algorithm>
 
-R__LOAD_LIBRARY(/home/jenn/keilah/SimIRIS/lib/libSimEvent.so);
+R__LOAD_LIBRARY(/home/keilah/keilah/SimIRIS/lib/libSimEvent.so);
 
 // helper functions for creating/filling histograms
 void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
@@ -129,13 +129,13 @@ void Run_MakePlots()
 	std::unordered_map<std::string, TH1*> histMap;
 	std::string prefix;
 	//input files
-	std::string pa_filename = "/home/jenn/keilah/S2385_41K/Simulation/sim_41K_pa_gs.root";
-	std::string pp_filename = "/home/jenn/keilah/S2385_41K/Simulation/sim_41K_pp_elastic.root";
-	std::string paa_filename = "/home/jenn/keilah/S2385_41K/Simulation/sim_41K_paa_gs.root";
-	std::string Agtgt_filename = "/home/jenn/keilah/S2385_41K/Simulation/sim_41K_AgAg_target.root";
-	std::string Agnotgt_filename = "/home/jenn/keilah/S2385_41K/Simulation/sim_41K_AgAg_notarget.root";
+	std::string pa_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_pa_gs.root";
+	std::string pp_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_pp_elastic.root";
+	std::string paa_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_paa_gs.root";
+	std::string Agtgt_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_AgAg_target.root";
+	std::string Agnotgt_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_AgAg_notarget.root";
 	//output file
-	std::string out_filename = "/home/jenn/keilah/S2385_41K/Simulation/histo_sim.root";
+	std::string out_filename = "/home/keilah/keilah/S2385_41K/Simulation/histo_sim.root";
 
 	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
 

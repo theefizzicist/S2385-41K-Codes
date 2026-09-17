@@ -3,7 +3,7 @@
 */
 
 // add treeIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
+R__ADD_INCLUDE_PATH(/home/keilah/keilah/treeIRIS/include)
 
 #include <TROOT.h>
 #include <TFile.h>
@@ -23,7 +23,7 @@ R__ADD_INCLUDE_PATH(/home/jenn/keilah/treeIRIS/include)
 #include <unordered_map>
 #include <algorithm>
 
-R__LOAD_LIBRARY(/home/jenn/keilah/treeIRIS/lib/libTEvent.so);
+R__LOAD_LIBRARY(/home/keilah/keilah/treeIRIS/lib/libTEvent.so);
 
 // helper functions for creating/filling histograms
 // only allowing TH2 objects for now; ProjectionY member function fails if TH1*
@@ -44,7 +44,7 @@ void MyFill(std::unordered_map<std::string, TH2*>& map, const std::string& name,
 void FitLoop(int runNumber, TFile* outroot, std::unordered_map<std::string, TH2*>& hMap, std::string detector, int nchan, int shiftchan)
 {
 	//filenames
-	std::string outtxt_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_"+detector+"_tree0"+std::to_string(runNumber)+".txt";
+	std::string outtxt_filename = "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_"+detector+"_tree0"+std::to_string(runNumber)+".txt";
 	//variables
 	TH1D *hProj;
 	std::string name, cname, ctitle;
@@ -130,8 +130,8 @@ void Run_Finder(int runNumber)
 	std::unordered_map<std::string, TH2*> histMap;
 
 	//filenames
-	std::string input_filename = "/home/jenn/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
-	std::string output_filename = "/home/jenn/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".root";
+	std::string input_filename = "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree0"+std::to_string(runNumber)+".root"; //TODO: format string instead of assuming form? it's fine now since all run numbers have same # of digits
+	std::string output_filename = "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_tree0"+std::to_string(runNumber)+".root";
 
 	std::cout<<"\nProcessing data in "<<input_filename<<std::endl;
 	std::cout<<"Writing pedestals to "<<output_filename<<"\n"<<std::endl;
