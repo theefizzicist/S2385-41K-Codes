@@ -115,74 +115,74 @@ void PlotLoop(std::unordered_map<std::string, TH1*>& map, std::string start, std
 	while(reader->Next())
 	{
 		//store values
-		auto ydadc = (*detReader)->TYdADC;
-		auto ydchan = (*detReader)->TYdChannel;
+		auto ydADC = (*detReader)->TYdADC;
+		auto ydChan = (*detReader)->TYdChannel;
 
 		//make histograms
-		for(size_t i=0; i<ydadc.size(); i++)
+		for(size_t i=0; i<ydADC.size(); i++)
 		{
 			// 3 problem channels
-			if(ydchan[i]==100)
+			if(ydChan[i]==100)
 			{
 				name = "h_ch100_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==102)
+			if(ydChan[i]==102)
 			{
 				name = "h_ch102_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==105)
+			if(ydChan[i]==105)
 			{
 				name = "h_ch105_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
 			// other channels on same Yd sector 7
-			if(ydchan[i]==99)
+			if(ydChan[i]==99)
 			{
 				name = "h_ch099_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==108)
+			if(ydChan[i]==108)
 			{
 				name = "h_ch108_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,850,1150,ydADC[i]);
 			}
 			// other channels on other Yd sectors
-			if(ydchan[i]==10)
+			if(ydChan[i]==10)
 			{
 				name = "h_ch010_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,850,1150,ydADC[i]);
 			}
-			if(ydchan[i]==25)
+			if(ydChan[i]==25)
 			{
 				name = "h_ch025_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,850,1150,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,850,1150,ydADC[i]);
 			}
-			if(ydchan[i]==35)
+			if(ydChan[i]==35)
 			{
 				name = "h_ch035_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==50)
+			if(ydChan[i]==50)
 			{
 				name = "h_ch050_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==70)
+			if(ydChan[i]==70)
 			{
 				name = "h_ch070_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==85)
+			if(ydChan[i]==85)
 			{
 				name = "h_ch085_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
-			if(ydchan[i]==120)
+			if(ydChan[i]==120)
 			{
 				name = "h_ch120_"+hsuffix;
-				MyFill(map,name,";Yd ADC",300,950,1250,ydadc[i]);
+				MyFill(map,name,";Yd ADC",300,950,1250,ydADC[i]);
 			}
 		}
 		nloop++;
@@ -212,6 +212,7 @@ void PlotSummary(std::unordered_map<std::string, TH1*>& map, int runNumber, std:
 		runs.push_back(i); 
 	}
 
+	//TODO: this is only for yd. generalize to sd1/2? hardcoding for now...
 	int binsx, binsy;
 	double minx, maxx, miny, maxy;
 	if(runNumber==12566)
@@ -264,17 +265,58 @@ void PlotSummary(std::unordered_map<std::string, TH1*>& map, int runNumber, std:
 		auto nevents = reader->GetEntries();
 		while(reader->Next())
 		{
-			//store values
-			auto ydadc = (*detReader)->TYdADC;
-			auto ydchan = (*detReader)->TYdChannel;
+			//store raw energy
+			auto ydADC = (*detReader)->TYdADC;
+			//auto csi1ADC = (*detReader)->TCsI1ADC;
+			//auto csi2ADC = (*detReader)->TCsI2ADC;
+			auto sd1sADC = (*detReader)->TSd1sADC;
+			auto sd1rADC = (*detReader)->TSd1rADC;
+			auto sd2sADC = (*detReader)->TSd2sADC;
+			auto sd2rADC = (*detReader)->TSd2rADC;			
+			//store channel
+			auto ydChan = (*detReader)->TYdChannel;
+			//auto csi1Chan = (*detReader)->TCsI1Channel;
+			//auto csi2Chan = (*detReader)->TCsI2Channel;
+			auto sd1sChan = (*detReader)->TSd1sChannel;
+			auto sd1rChan = (*detReader)->TSd1rChannel;
+			auto sd2sChan = (*detReader)->TSd2sChannel;
+			auto sd2rChan = (*detReader)->TSd2rChannel;
 
 			//make histograms
-			for(size_t i=0; i<ydadc.size(); i++)
+			for(size_t i=0; i<ydADC.size(); i++)
 			{
-				n = std::sprintf(chNum, "%03d", ydchan[i]);
-				name = "h_SummaryHistogram_ch";
-				name += chNum; 
-				MyFill(map,name,"Raw Yd alpha energy vs. Segment number;segment;Yd ADC",binsx,minx,maxx,binsy,miny,maxy,run,ydadc[i]);
+				n = std::sprintf(chNum, "%03d", ydChan[i]);
+				name = "h_SummaryHistogram_Yd_ch";
+				name += chNum; //add char[10] to end of string
+				MyFill(map,name,"Raw Yd alpha energy vs. Segment number;segment;Yd ADC",binsx,minx,maxx,binsy,miny,maxy,run,ydADC[i]);
+			}
+			for(size_t i=0; i<sd1sADC.size(); i++)
+			{
+				n = std::sprintf(chNum, "%03d", sd1sChan[i]);
+				name = "h_SummaryHistogram_Sd1s_ch";
+				name += chNum;
+				MyFill(map,name,"Raw Sd1s alpha energy vs. Segment number;segment;Sd1s ADC",binsx,minx,maxx,400,600,1000,run,sd1sADC[i]);
+			}
+			for(size_t i=0; i<sd1rADC.size(); i++)
+			{
+				n = std::sprintf(chNum, "%03d", sd1rChan[i]);
+				name = "h_SummaryHistogram_Sd1r_ch";
+				name += chNum;
+				MyFill(map,name,"Raw Sd1r alpha energy vs. Segment number;segment;Sd1r ADC",binsx,minx,maxx,400,600,1000,run,sd1rADC[i]);
+			}
+			for(size_t i=0; i<sd2sADC.size(); i++)
+			{
+				n = std::sprintf(chNum, "%03d", sd2sChan[i]);
+				name = "h_SummaryHistogram_Sd2s_ch";
+				name += chNum;
+				MyFill(map,name,"Raw Sd2s alpha energy vs. Segment number;segment;Sd2s ADC",binsx,minx,maxx,300,300,600,run,sd2sADC[i]);
+			}
+			for(size_t i=0; i<sd2rADC.size(); i++)
+			{
+				n = std::sprintf(chNum, "%03d", sd2rChan[i]);
+				name = "h_SummaryHistogram_Sd2r_ch";
+				name += chNum;
+				MyFill(map,name,"Raw Sd2r alpha energy vs. Segment number;segment;Sd2r ADC",binsx,minx,maxx,300,300,600,run,sd2rADC[i]);
 			}
 			nloop++;
 			std::cout<<"Event "<<nloop<<" of "<<nevents<<" complete\r"<<std::flush;
