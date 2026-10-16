@@ -22,6 +22,7 @@ R__ADD_INCLUDE_PATH(/home/keilah/keilah/newIris/src/configuration)
 #include <TTreeReaderArray.h>
 #include <TDirectory.h>
 #include <TSpectrum.h>
+#include <TMath.h>
 
 // newIris
 #include "IDet.h"
@@ -50,7 +51,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 		iter->second->Fill(value);
 	else
 	{
-		TH1F* histo = new TH1F(name.c_str(), title.c_str(), bins, min, max);
+		TH1F* histo = new TH1F(name.data(), title.data(), bins, min, max);
 		histo->Fill(value);
 		map[name] = histo;
 	}
@@ -62,17 +63,17 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 		iter->second->Fill(valuex, valuey);
 	else
 	{
-		TH2F* histo = new TH2F(name.c_str(), title.c_str(), binsx, minx, maxx, binsy, miny, maxy);
+		TH2F* histo = new TH2F(name.data(), title.data(), binsx, minx, maxx, binsy, miny, maxy);
 		histo->Fill(valuex, valuey);
 		map[name] = histo;
 	}
 }
 
 // function for alpha calibration
-void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600)
+void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600)
 {
-	std::cout<<"\nRunning CalibrateAlpha()..."<<std::endl;
-	std::cout<<"DETECTOR: "<<det<<"\nGAIN: "<<gain<<"\nRUN: "<<runNumber<<std::endl;
+	std::printf("\nRunning CalibrateAlpha()...\n");
+	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
 
 	//variables for sprintf
 	int n;
@@ -83,14 +84,14 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 	TFile* infile = TFile::Open(filename,"READ");
 	if(infile == nullptr || !infile->IsOpen())
 	{
-		std::cout<<"ERROR: Could not find file "<<filename<<". Exiting...\n"<<std::endl;
+		std::printf("ERROR: Could not find file %s. Exiting...\n",filename);
 		delete infile;
 		return;
 	}
-	std::cout<<"\nProcessing data in "<<filename<<std::endl;
+	std::printf("\nProcessing data in %s\n",filename);
 
 	std::string energyBranch, channelBranch;
-	if(det=="sd1s")
+	if(det=="sd1s") //TODO: really the rings and sectors should be calibrated together; not independent variables...
 	{
 		energyBranch = "det.TSd1sADC";
 		channelBranch = "det.TSd1sChannel";
@@ -112,30 +113,42 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 	}
 	else
 	{
-		std::cout<<"ERROR: Unknown detector type. Exiting...\n"<<std::endl;
+		std::printf("ERROR: Unknown detector type. Exiting...\n");
 		return;
 	}
 
-	//format output filename
-	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/log_calib_%s_gain%d_tree%06d.root", det.c_str(),gain,runNumber);
-	std::cout<<"Writing histograms to "<<filename<<std::endl;
+	//format log output filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/log_calib_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
+	std::printf("Writing histograms to %s\n",filename);
 	//create output file
 	TFile* logfile = TFile::Open(filename,"RECREATE");
 
-	std::vector<double> energies = {5.1549,5.48556,5.80477}; // MeV, alpha peaks
+	//format calibration output filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%s_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing gains to %s\n",filename);
+
+	//some variables
+	std::vector<double> alphaEnergy = {5.1549,5.48556,5.80477}; // MeV, alpha peaks
 	double nbins = 4096; double minx = 0; double maxx = 4096; // specs for 1D plots
-
-	//initialize TTreeReader
-	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderArray<int> rawADC(*reader, energyBranch.c_str());
-	TTreeReaderArray<int> localChannel(*reader, channelBranch.c_str());
-
 	//for MyFill functions
 	std::string name;
 	std::unordered_map<std::string, TH1*> histMap;
 	//for analysis
+	nucleus alpha;
+	geometry geo;
 	TSpectrum tspec;
+	double distance, radius, theta;
+	double pi = TMath::Pi();
+	int nRings = 24; int nSectors = 32;
+	std::vector<std::vector<double>> measuredEnergy; //for each ring
 
+	//initialize TTreeReader
+	TTreeReader* reader = new TTreeReader("Iris",infile);
+	TTreeReaderArray<int> rawADC(*reader, energyBranch.data());
+	TTreeReaderArray<int> localChannel(*reader, channelBranch.data());
+
+	std::printf("\nGenerating raw histograms...\n");
+	
 	//loop over all entries
 	double nloop = 0;
 	auto nevents = reader->GetEntries();
@@ -148,10 +161,48 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 		}
 	}
 
-	//TODO: use same functions to generate catima dedx files and calculate eloss through layers
-	//TODO: use same configuration files for detector thicknesses & positions? 
-	//will help when calibrating with real data
+	std::printf("\nCalculating expected alpha energies...\n");
+	
+	//use newIris geometry file for positions
+	geo.ReadGeometry(geoFile);
+	//also print source position
+	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
+	if(det=="sd1s" || det=="sd1r") distance = geo.Sd1Distance - sourceZ;
+	else if(det=="sd2s" || det=="sd2r") distance = geo.Sd2Distance - sourceZ;
 
+	//generate catima dedx files
+	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
+	alpha.Print();
+	alpha.EL.makeCatimaTables(alpha.A,alpha.Z,geo.MFoil,geo.MTgt,alpha.mass);
+	
+	//calculate eloss for each ring
+	for(int i=0; i<nRings; i++)
+	{
+		//start with radius at center of each ring
+		radius = geo.SdInnerRadius+(i+0.5)*(geo.SdOuterRadius-geo.SdInnerRadius)/nRings;
+		//then calculate angle (radians)
+		theta = std::atan(radius/distance);
+		std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,theta*TMath::RadToDeg());
+		for(int j=0; j<alphaEnergy.size(); j++)//loop over alpha peaks
+		{
+			//do I need to have an orientation check here?
+			//nope, not for alpha source
+			//alphas enter both detectors from the ring side so no issue
+
+			//NOTE: below is copy+pasted from S3Hit.cxx
+			//E -= eloss(ncl, 13. / 27., E, 0.1 * 2.702 * 1.5 / cos(T), IrisMaterial::Al);  // first metal
+			//E -= eloss(ncl, 30. / 60., E, 0.1 * 2.65 * 3.5 / cos(T), IrisMaterial::SiO2); // SiO2
+			//E -= eloss(ncl, 13. / 27., E, 0.1 * 2.702 * 0.3 / cos(T), IrisMaterial::Al);  // second metal
+			//E -= eloss(ncl, 5. / 10., E, 0.1 * 2.3502 * 0.5 / cos(T), IrisMaterial::B);	  // boron junction implant
+			//dE0 = eloss(ncl, 14. / 28., E, Thickness / cos(T), IrisMaterial::Si);
+
+			//TODO: START making these lines work standalone
+		}
+	}
+
+	std::printf("\nFinding & fitting peaks...\n");
+	//TODO: linear fit for rings only (figure out sectors later)
+	
 	//analyze each histogram
 	for(auto& iter : histMap)
 	{
@@ -169,7 +220,7 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 		}
 		else
 		{
-			std::cout<<"WARNING: TSpectrum found "<<tspec.GetNPeaks()<<" peaks instead of 3 for "<<title<<std::endl;
+			std::printf("WARNING: TSpectrum found %i peaks instead of 3 for %s\n",tspec.GetNPeaks(),title.data());
 			//TODO: need to modify output somehow
 		}
 
@@ -177,7 +228,7 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 
 		logfile->cd();
 		//create channel subdirectory
-		TDirectory *chanDir = logfile->mkdir(title.c_str());
+		TDirectory *chanDir = logfile->mkdir(title.data());
 		chanDir->cd();
 		//write histogram
 		histo->Write("foundPeaks");
@@ -187,19 +238,22 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 	delete infile;
 	delete logfile;
 
-	std::cout<<"\nFinished CalibrateAlpha()!"<<std::endl;
+	std::printf("\nFinished CalibrateAlpha()!\n");
 
 }
 
 // function for (Ag,Ag) elastic scattering calibration
 void CalibrateAg()
 {
-	std::cout<<"\nRunning CalibrateAg()..."<<std::endl;
+	std::printf("\nRunning CalibrateAg()...\n");
 	//
-	std::cout<<"\nFinished CalibrateAg()!"<<std::endl;
+	std::printf("\nFinished CalibrateAg()!\n");
 }
 
 void CalibrateS3()
 {
-	CalibrateAlpha("sd1r",15,12566,500,1000);
+	double sourceZ = 70.; //mm
+	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Simulation/ConfigFiles_new/geometry.txt";
+	
+	CalibrateAlpha(geometryFile,sourceZ,"sd1r",15,12566,500,1000);
 }
