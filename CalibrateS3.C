@@ -21,6 +21,7 @@ R__ADD_INCLUDE_PATH(/home/keilah/keilah/newIris/src/configuration)
 #include <TTreeReaderValue.h>
 #include <TTreeReaderArray.h>
 #include <TDirectory.h>
+#include <TSpectrum.h>
 
 // newIris
 #include "IDet.h"
@@ -132,6 +133,8 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 	//for MyFill functions
 	std::string name;
 	std::unordered_map<std::string, TH1*> histMap;
+	//for analysis
+	TSpectrum tspec;
 
 	//loop over all entries
 	double nloop = 0;
@@ -145,21 +148,43 @@ void CalibrateAlpha(std::string det, int gain, int runNumber, double xlow=1200, 
 		}
 	}
 
-	//use same functions to generate catima dedx files and calculate eloss through layers
-	//use same configuration files for detector thicknesses & positions? 
+	//TODO: use same functions to generate catima dedx files and calculate eloss through layers
+	//TODO: use same configuration files for detector thicknesses & positions? 
 	//will help when calibrating with real data
 
 	//analyze each histogram
 	for(auto& iter : histMap)
 	{
+		//get histogram name
+		auto title = iter.first;
+		//get histogram
+		auto histo = iter.second;
+
+		//find peaks
+		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
+		tspec.Search(histo);
+		if(tspec.GetNPeaks() == 3)
+		{
+			//TODO: store peak positions somewhere
+		}
+		else
+		{
+			std::cout<<"WARNING: TSpectrum found "<<tspec.GetNPeaks()<<" peaks instead of 3 for "<<title<<std::endl;
+			//TODO: need to modify output somehow
+		}
+
+		//TODO: do fitting with found peaks & expected energies
+
 		logfile->cd();
 		//create channel subdirectory
-		TDirectory *chanDir = logfile->mkdir(iter.first.c_str());
+		TDirectory *chanDir = logfile->mkdir(title.c_str());
 		chanDir->cd();
-		//write histograms
-		iter.second->Write("foundPeaks");
+		//write histogram
+		histo->Write("foundPeaks");
 	}
 	logfile->Close();
+	infile->Close();
+	delete infile;
 	delete logfile;
 
 	std::cout<<"\nFinished CalibrateAlpha()!"<<std::endl;
@@ -176,5 +201,5 @@ void CalibrateAg()
 
 void CalibrateS3()
 {
-	CalibrateAlpha("sd1r",15,12566);
+	CalibrateAlpha("sd1r",15,12566,500,1000);
 }
