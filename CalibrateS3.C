@@ -25,11 +25,9 @@ R__ADD_INCLUDE_PATH(/home/keilah/keilah/newIris/src/configuration)
 #include <TMath.h>
 
 // newIris
-#include "IDet.h"
-#include "IScaler.h"
 #include "geometry.h"
-#include "runDepPar.h"
 #include "nucleus.h"
+#include "eloss.h"
 
 // C++
 #include <fstream>
@@ -138,8 +136,9 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	geometry geo;
 	TSpectrum tspec;
 	double distance, radius, theta;
-	double pi = TMath::Pi();
+	double thickness, E, dE;
 	int nRings = 24; int nSectors = 32;
+	std::vector<double> tempVec;
 	std::vector<std::vector<double>> measuredEnergy; //for each ring
 
 	//initialize TTreeReader
@@ -167,8 +166,16 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	geo.ReadGeometry(geoFile);
 	//also print source position
 	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
-	if(det=="sd1s" || det=="sd1r") distance = geo.Sd1Distance - sourceZ;
-	else if(det=="sd2s" || det=="sd2r") distance = geo.Sd2Distance - sourceZ;
+	if(det=="sd1s" || det=="sd1r")
+	{
+		distance = geo.Sd1Distance - sourceZ; // mm
+		thickness = geo.Sd1Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
+	}
+	else if(det=="sd2s" || det=="sd2r")
+	{
+		distance = geo.Sd2Distance - sourceZ; // mm
+		thickness = geo.Sd2Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
+	}
 
 	//generate catima dedx files
 	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
@@ -183,21 +190,27 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		//then calculate angle (radians)
 		theta = std::atan(radius/distance);
 		std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,theta*TMath::RadToDeg());
+		//clear temporary storage
+		tempVec.clear();
 		for(int j=0; j<alphaEnergy.size(); j++)//loop over alpha peaks
 		{
-			//do I need to have an orientation check here?
-			//nope, not for alpha source
-			//alphas enter both detectors from the ring side so no issue
+			//reset energies
+			dE = 0.;
+			E = alphaEnergy[j];
 
-			//NOTE: below is copy+pasted from S3Hit.cxx
-			//E -= eloss(ncl, 13. / 27., E, 0.1 * 2.702 * 1.5 / cos(T), IrisMaterial::Al);  // first metal
-			//E -= eloss(ncl, 30. / 60., E, 0.1 * 2.65 * 3.5 / cos(T), IrisMaterial::SiO2); // SiO2
-			//E -= eloss(ncl, 13. / 27., E, 0.1 * 2.702 * 0.3 / cos(T), IrisMaterial::Al);  // second metal
-			//E -= eloss(ncl, 5. / 10., E, 0.1 * 2.3502 * 0.5 / cos(T), IrisMaterial::B);	  // boron junction implant
-			//dE0 = eloss(ncl, 14. / 28., E, Thickness / cos(T), IrisMaterial::Si);
+			//use eloss function from S3Hit.cxx
+			E -= eloss(alpha, 13. / 27., E, 0.1 * 2.702 * 1.5 / std::cos(theta), IrisMaterial::Al);  // first metal
+			E -= eloss(alpha, 30. / 60., E, 0.1 * 2.65 * 3.5 / std::cos(theta), IrisMaterial::SiO2); // SiO2
+			E -= eloss(alpha, 13. / 27., E, 0.1 * 2.702 * 0.3 / std::cos(theta), IrisMaterial::Al);  // second metal
+			E -= eloss(alpha, 5. / 10., E, 0.1 * 2.3502 * 0.5 / std::cos(theta), IrisMaterial::B);	  // boron junction implant
+			dE = eloss(alpha, 14. / 28., E, thickness / std::cos(theta), IrisMaterial::Si);
 
-			//TODO: START making these lines work standalone
+			//store this dE
+			tempVec.push_back(dE);
 		}
+		//store all 3 dE's
+		measuredEnergy.push_back(tempVec);
+		std::printf("alpha energies: %.2f, %.2f, %.2f MeV\n",measuredEnergy[i][0],measuredEnergy[i][1],measuredEnergy[i][2]);
 	}
 
 	std::printf("\nFinding & fitting peaks...\n");
