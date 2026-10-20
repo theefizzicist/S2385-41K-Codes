@@ -95,7 +95,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	TFile* infile = TFile::Open(filename,"READ");
 	if(infile == nullptr || !infile->IsOpen())
 	{
-		std::printf("ERROR: Could not find file %s. Exiting...\n",filename);
+		std::printf("ERROR: Could not find %s. Exiting...\n",filename);
 		delete infile;
 		return;
 	}
@@ -132,6 +132,31 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		std::printf("ERROR: Unknown detector type. Exiting...\n");
 		return;
 	}
+
+	//format pedestal filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_%s_tree012564.txt", det.data());
+	std::printf("Reading pedestals from %s\n",filename);
+	//storage variables
+	std::string junk;
+	int gchan;
+	double ped;
+	std::vector<double> pedestals;
+	//open file
+	std::ifstream input(filename);
+	if(!input.is_open())
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",filename);
+		return;
+	}
+	//skip header row
+	std::getline(input,junk);
+	//read & store pedestals
+	while(input>>gchan)
+	{
+		input>>ped;
+		pedestals.push_back(ped);
+	}
+	input.close();
 
 	//format log output filename
 	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/log_calib_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
@@ -203,7 +228,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
 	alpha.Print();
 	alpha.EL.makeCatimaTables(alpha.A,alpha.Z,geo.MFoil,geo.MTgt,alpha.mass);
-	std::printf("alphas = {%.2f, %.2f, %.2f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
+	//std::printf("alphas = {%.2f, %.2f, %.2f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
 	
 	//calculate eloss for each ring
 	for(int i=0; i<nRings; i++)
@@ -266,16 +291,18 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			TMath::Sort(3,peaks,index.data(),false); //false = increasing order
 			//make a graph: x = MeV, y = ADC
 			TGraph graph;
+			//graph.SetPoint(0,0,pedestals[lchan]); //DELETE: for debug only!!!
 			for(int i=0; i<3; i++)
 			{
 				graph.SetPoint(i,measuredEnergy[lchan][i],peaks[index[i]]);
+				//graph.SetPoint(i+1,measuredEnergy[lchan][i],peaks[index[i]]); //DELETE: for debug only!!!
 			}
-			// fit function: slope = 1/gain
+			//fit function: slope = 1/gain
 			TF1 linFit("linFit","[0]*x+[1]");
-			//TODO: read pedestal file
-			//TODO: modify pedestals with gain change
-			//fit.FixParameter(1,pedestal);
+			linFit.FixParameter(1,pedestals[lchan]);
+			//do fit
 			graph.Fit(&linFit,"Q");
+			//store fit parameters
 			outParams[lchan][0] = 1./linFit.GetParameter(0);
 			outParams[lchan][1] = linFit.GetParameter(1);
 			//write TGraph fit
@@ -295,8 +322,8 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		histo->Write("foundPeaks");
 	}
 
-	//TODO: write parameters to txt file
-	ofstream txtout(txtname);
+	//write parameters to txt file
+	std::ofstream txtout(txtname);
 	txtout << "ch\tpedestal\tgain"<<std::endl;
 	for(int i=0; i<outParams.size(); i++)
 	{
@@ -327,5 +354,6 @@ void CalibrateS3()
 	double sourceZ = 70.; //mm
 	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Simulation/ConfigFiles_new/geometry.txt";
 	
-	CalibrateAlpha(geometryFile,sourceZ,"sd1r",15,12566,500,1000);
+	CalibrateAlpha(geometryFile,sourceZ,"sd1r",15,12566,600,1000);
+	CalibrateAlpha(geometryFile,sourceZ,"sd2r",15,12566,200,600);
 }
