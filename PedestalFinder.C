@@ -184,12 +184,12 @@ void Run_Finder(int runNumber)
 		for(size_t i=0; i<csi1ADC.size(); i++)
 		{
 			name = "h_csi1_adc_vs_chan";
-			MyFill(histMap,name,"CsI1 ADC pedestal vs. channel;CsI1 Channel;CsI1 ADC",16,0,16,60,0,60,csi1Chan[i],csi1ADC[i]);
+			MyFill(histMap,name,"CsI1 ADC pedestal vs. channel;CsI1 Channel;CsI1 ADC",16,0,16,100,0,100,csi1Chan[i],csi1ADC[i]);
 		}
 		for(size_t i=0; i<csi2ADC.size(); i++)
 		{
 			name = "h_csi2_adc_vs_chan";
-			MyFill(histMap,name,"CsI2 ADC pedestal vs. channel;CsI2 Channel;CsI2 ADC",16,0,16,60,0,60,csi2Chan[i],csi2ADC[i]);
+			MyFill(histMap,name,"CsI2 ADC pedestal vs. channel;CsI2 Channel;CsI2 ADC",16,0,16,450,0,450,csi2Chan[i],csi2ADC[i]);
 		}
 		for(size_t i=0; i<sd1sADC.size(); i++)
 		{
