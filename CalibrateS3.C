@@ -248,10 +248,11 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 			//use eloss function from S3Hit.cxx
 			E -= eloss(alpha, 13. / 27., E, 0.1 * 2.702 * 1.5 / std::cos(theta), IrisMaterial::Al);  // first metal
-			E -= eloss(alpha, 30. / 60., E, 0.1 * 2.65 * 3.5 / std::cos(theta), IrisMaterial::SiO2); // SiO2
+			E -= eloss(alpha, 30. / 60., E, 0.1 * 2.32 * 3.5 / std::cos(theta), IrisMaterial::SiO2); // SiO2
 			E -= eloss(alpha, 13. / 27., E, 0.1 * 2.702 * 0.3 / std::cos(theta), IrisMaterial::Al);  // second metal
 			E -= eloss(alpha, 5. / 10., E, 0.1 * 2.3502 * 0.5 / std::cos(theta), IrisMaterial::B);	  // boron junction implant
 			dE = eloss(alpha, 14. / 28., E, thickness / std::cos(theta), IrisMaterial::Si);
+			//std::printf("E in Si = %.3f MeV\n",dE);
 
 			//store this dE
 			tempVec.push_back(dE);
