@@ -228,7 +228,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
 	alpha.Print();
 	alpha.EL.makeCatimaTables(alpha.A,alpha.Z,geo.MFoil,geo.MTgt,alpha.mass);
-	//std::printf("alphas = {%.2f, %.2f, %.2f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
+	//std::printf("alphas = {%.3f, %.3f, %.3f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
 	
 	//calculate eloss for each ring
 	for(int i=0; i<nRings; i++)
@@ -338,7 +338,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	delete infile;
 	delete logfile;
 
-	std::printf("\nFinished CalibrateAlpha()!\n");
+	std::printf("\nFinished CalibrateAlpha()!\n==============================\n");
 
 }
 
