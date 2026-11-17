@@ -80,7 +80,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 }
 
 // function for alpha calibration
-void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600)
+void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600, int sigma=2)
 {
 	std::printf("\nRunning CalibrateAlpha()...\n");
 	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
@@ -211,6 +211,12 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	
 	//use newIris geometry file for positions
 	geo.ReadGeometry(geoFile);
+	//exit if geometry file not found
+	if(geo.Sd1Distance==0 && geo.Sd2Distance==0)
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",geoFile.data());
+		return;
+	}
 	//also print source position
 	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
 	if(det=="sd1s" || det=="sd1r")
@@ -281,7 +287,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 		//find peaks
 		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
-		tspec.Search(histo);
+		tspec.Search(histo,sigma);
 		if(tspec.GetNPeaks() == 3)
 		{
 			//store peak positions
@@ -352,9 +358,24 @@ void CalibrateAg()
 
 void CalibrateS3()
 {
-	double sourceZ = 70.; //mm
-	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Simulation/ConfigFiles_new/geometry.txt";
+	double sd1sourceZ = 70.; //mm
+	double sd2sourceZ = 495.; //mm
+	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Configurations/geometry.txt";
 	
-	CalibrateAlpha(geometryFile,sourceZ,"sd1r",15,12566,600,1000);
-	CalibrateAlpha(geometryFile,sourceZ,"sd2r",15,12566,200,600);
+	/***gain 15 (to check code works)***/
+	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
+	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,200,600);
+
+	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Oct26",40);
+	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Oct28",40);
+
+	/***gain 6 (closest to real Sd2 data)***/
+	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,20,120);
+	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",6,11976,0,100,1); //sigma=1
+
+	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,"Oct27",20);
+	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",6,11976,"Oct28",20);
+
+	/***gain 1, no target runs (for sd1)***/
+	//CalibrateAg(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
 }
