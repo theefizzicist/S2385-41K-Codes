@@ -348,6 +348,186 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 }
 
+void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, std::string suffix, double nybins)
+{
+	std::printf("\nRunning PlotBackAlpha()...\n");
+	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
+
+	//variables for sprintf
+	int n;
+	char filename[100];
+	//format input filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d.root", runNumber);	
+	//open file
+	TFile* infile = TFile::Open(filename,"READ");
+	if(infile == nullptr || !infile->IsOpen())
+	{
+		std::printf("ERROR: Could not find %s. Exiting...\n",filename);
+		delete infile;
+		return;
+	}
+	std::printf("\nProcessing data in %s\n",filename);
+
+	int chOffset;
+	std::string energyBranch, channelBranch;
+	if(det=="sd1s") //TODO: really the rings and sectors should be calibrated together; not independent variables...
+	{
+		chOffset = 160;
+		energyBranch = "det.TSd1sADC";
+		channelBranch = "det.TSd1sChannel";
+	}
+	else if(det=="sd1r")
+	{
+		chOffset = 128;
+		energyBranch = "det.TSd1rADC";
+		channelBranch = "det.TSd1rChannel";
+	}
+	else if(det=="sd2s")
+	{
+		chOffset = 96;
+		energyBranch = "det.TSd2sADC";
+		channelBranch = "det.TSd2sChannel";
+	}
+	else if(det=="sd2r")
+	{
+		chOffset = 64;
+		energyBranch = "det.TSd2rADC";
+		channelBranch = "det.TSd2rChannel";
+	}
+	else
+	{
+		std::printf("ERROR: Unknown detector type. Exiting...\n");
+		return;
+	}
+
+	//some variables
+	int nRings = 24; int nSectors = 32;
+	std::vector<double> alphaEnergy = {5.1549,5.48556,5.80477}; // MeV, alpha peaks
+	double nxbins = nRings; double minx = 0; double maxx = nRings; // MeV, specs for 2D plots //TODO: only works for rings
+	double miny = 4; double maxy = 6; // MeV, specs for 2D plots
+	//for MyFill functions
+	std::string name;
+	std::unordered_map<std::string, TH1*> histMap;
+	//for analysis
+	nucleus alpha;
+	geometry geo;
+	double distance, radius;
+	double thickness, E;
+	std::vector<double> thetaVec(nRings);
+
+	//format calibration filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%s_gain%d_tree%06d_%s.txt", det.data(),gain,runNumber,suffix.data());
+	std::printf("Reading calibration from %s\n",filename);
+	//storage variables
+	std::string junk;
+	int lchan, gchan;
+	double peds, gains;
+	std::vector<std::array<double,2>> calParams(nRings); // [pedestal, gain] for each ring
+	//open file
+	std::ifstream input(filename);
+	if(!input.is_open())
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",filename);
+		return;
+	}
+	//skip header row
+	std::getline(input,junk);
+	//read & store
+	while(input>>gchan)
+	{
+		input>>peds>>gains;
+		lchan = gchan-chOffset;
+		calParams[lchan][0] = peds;
+		calParams[lchan][1] = gains;
+	}
+	input.close();
+
+	//format calibration output filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/histo_%s_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing histogram to %s\n",filename);
+	//create output file
+	TFile* outfile = TFile::Open(filename,"RECREATE");
+
+	std::printf("\nSetting up energy loss calculations...\n");
+	
+	//use newIris geometry file for positions
+	geo.ReadGeometry(geoFile);
+	//exit if geometry file not found
+	if(geo.Sd1Distance==0 && geo.Sd2Distance==0)
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",geoFile.data());
+		return;
+	}
+	//also print source position
+	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
+	if(det=="sd1s" || det=="sd1r")
+	{
+		distance = geo.Sd1Distance - sourceZ; // mm
+		thickness = geo.Sd1Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
+	}
+	else if(det=="sd2s" || det=="sd2r")
+	{
+		distance = geo.Sd2Distance - sourceZ; // mm
+		thickness = geo.Sd2Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
+	}
+	//calculate theta at center of each ring
+	for(int i=0; i<nRings; i++)
+	{
+		radius = geo.SdInnerRadius+(i+0.5)*(geo.SdOuterRadius-geo.SdInnerRadius)/nRings;
+		thetaVec[i] = std::atan(radius/distance);
+		//std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,thetaVec[i]*TMath::RadToDeg());
+	}
+
+	//generate catima dedx files
+	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
+	alpha.Print();
+	alpha.EL.makeCatimaTables(alpha.A,alpha.Z,geo.MFoil,geo.MTgt,alpha.mass);
+
+	std::printf("\nReconstructing alpha energies...\n");
+
+	//initialize TTreeReader
+	TTreeReader* reader = new TTreeReader("Iris",infile);
+	TTreeReaderArray<int> rawADC(*reader, energyBranch.data());
+	TTreeReaderArray<int> localChannel(*reader, channelBranch.data());
+	
+	//loop over all entries
+	double nloop = 0;
+	auto nevents = reader->GetEntries();
+	while(reader->Next())
+	{
+		for(size_t i=0; i<rawADC.GetSize(); i++)
+		{
+			lchan = localChannel[i];
+			//apply calibration
+			double calE = (rawADC[i]-calParams[lchan][0])*calParams[lchan][1];
+			//reconstruct energy
+			E = calE; // Si
+			E += elossFi(alpha, E, 0.1 * 2.3502 * 0.5 / std::cos(thetaVec[lchan]), IrisMaterial::B);	  // boron junction implant
+			E += elossFi(alpha, E, 0.1 * 2.702 * 0.3 / std::cos(thetaVec[lchan]), IrisMaterial::Al);  // second metal
+			E += elossFi(alpha, E, 0.1 * 2.32 * 3.5 / std::cos(thetaVec[lchan]), IrisMaterial::SiO2); // SiO2
+			E += elossFi(alpha, E, 0.1 * 2.702 * 1.5 / std::cos(thetaVec[lchan]), IrisMaterial::Al);  // first metal
+			//fill histogram
+			name = "h";
+			MyFill(histMap,name,"Reconstructed Alpha Energies;Channel;Energy (MeV)",nxbins,minx,maxx,nybins,miny,maxy,lchan,E);
+		}
+	}
+
+	std::printf("\nWriting histograms...\n");
+
+	//write histograms
+	outfile->cd();
+	for(auto& iter : histMap)
+		iter.second->Write();
+	//close & delete
+	outfile->Close();
+	infile->Close();
+	delete infile;
+	delete outfile;
+
+	std::printf("\nFinished PlotBackAlpha()!\n==============================\n");
+
+}
+
 // function for (Ag,Ag) elastic scattering calibration
 void CalibrateAg()
 {
