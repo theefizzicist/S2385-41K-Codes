@@ -2,9 +2,6 @@
 	Use for basic simulation summary plots
 */
 
-// add SimIRIS include directory to include path
-R__ADD_INCLUDE_PATH(/home/keilah/keilah/SimIRIS/include)
-
 #include <TROOT.h>
 #include <TFile.h>
 #include <TCanvas.h>
@@ -12,20 +9,12 @@ R__ADD_INCLUDE_PATH(/home/keilah/keilah/SimIRIS/include)
 #include <TH1.h>
 #include <TH2.h>
 #include <TTreeReader.h>
-#include <TTreeReaderValue.h>
-
-#include "CsIHit.h"
-#include "YYHit.h"
-#include "S3Hit.h"
-#include "IDet.h"
-#include "PTrack.h"
+#include <TTreeReaderArray.h>
 
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
-
-R__LOAD_LIBRARY(/home/keilah/keilah/SimIRIS/lib/libSimEvent.so);
 
 // helper functions for creating/filling histograms
 void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name, const std::string& title, int bins, double min, double max, double value)
@@ -70,7 +59,12 @@ void PlotLoop(std::string infilename, std::unordered_map<std::string, TH1*>& map
 	}
 	//initialize TTreeReader
 	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderValue<IDet>* detReader = new TTreeReaderValue<IDet>(*reader, "det");
+	TTreeReaderArray<double> ydE(*reader,"TYdEnergy");
+	TTreeReaderArray<double> csiE(*reader,"TCsI1Energy");
+	TTreeReaderArray<double> sd1E(*reader,"TSd1sEnergy");
+	TTreeReaderArray<double> sd2E(*reader,"TSd2sEnergy");
+	TTreeReaderArray<double> ydT(*reader,"TYdTheta");
+	TTreeReaderArray<double> sd1T(*reader,"TSd1Theta");
 
 	//loop over all entries
 	std::string name;
@@ -78,31 +72,22 @@ void PlotLoop(std::string infilename, std::unordered_map<std::string, TH1*>& map
 	auto nevents = reader->GetEntries();
 	while(reader->Next())
 	{
-		//store energies
-		auto ydE = (*detReader)->TYdEnergy;
-		auto csiE = (*detReader)->TCsI1Energy;
-		auto sd1E = (*detReader)->TSd1sEnergy;
-		auto sd2E = (*detReader)->TSd2sEnergy;
-		//store angles
-		auto ydT = (*detReader)->TYdTheta;
-		auto sd1T = (*detReader)->TSd1Theta;
-
 		//make histograms
-		for(size_t i=0; i<ydE.size(); i++)
+		for(size_t i=0; i<ydE.GetSize(); i++)
 		{
 			name = hprefix+"_ydcsi";
 			MyFill(map,name,"Yd-CsI particle ID;CsI Energy (MeV);Yd Energy (MeV)",100,0,40,64,0,20,csiE[i],ydE[i]);
 			name = hprefix+"_ydET";
 			MyFill(map,name,"Yd-CsI energy vs. theta;Theta (lab,deg);Yd+CsI Energy (MeV)",130,0,55,64,0,40,ydT[i],ydE[i]+csiE[i]);
 		}
-		for(size_t i=0; i<sd1E.size(); i++)
+		for(size_t i=0; i<sd1E.GetSize(); i++)
 		{
 			name = hprefix+"_sd1sd2";
 			MyFill(map,name,"Sd1-Sd2 particle ID;Sd2s Energy (MeV);Sd1s Energy (MeV)",40,0,36,40,0,210,sd2E[i],sd1E[i]);
 			name = hprefix+"_sdET";
 			MyFill(map,name,"Sd1-Sd2 energy vs. theta;Theta (lab,deg);Sd1s+Sd2s Energy (MeV)",55,0,5,40,0,210,sd1T[i],sd1E[i]+sd2E[i]);
 			//yd-s3 coincidences
-			for(size_t j=0; j<ydE.size(); j++)
+			for(size_t j=0; j<ydE.GetSize(); j++)
 			{
 				if(ydE[i]>0)
 				{
@@ -134,8 +119,9 @@ void Run_MakePlots()
 	std::string paa_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_paa_gs.root";
 	std::string Agtgt_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_AgAg_target.root";
 	std::string Agnotgt_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_AgAg_notarget.root";
+	std::string alphaDec_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_pa_9.01_alphaDecay.root";
 	//output file
-	std::string out_filename = "/home/keilah/keilah/S2385_41K/Simulation/histo_sim.root";
+	std::string out_filename = "/home/keilah/keilah/S2385_41K/Simulation/histo_sim_alphaDecay.root";
 
 	std::cout<<"Writing histograms to "<<out_filename<<std::endl;
 
@@ -157,12 +143,16 @@ void Run_MakePlots()
 	//(Ag,Ag) w/ target loop
 	prefix = "AgAg_tgt";
 	PlotLoop(Agnotgt_filename, histMap, prefix);
+	//(p,a)(a) w/ resonant alpha decay loop
+	prefix = "paa_res";
+	PlotLoop(alphaDec_filename, histMap, prefix);
 
 	std::cout<<"\nDrawing..."<<endl;
 
 	//plot Yd-CsI particle ID
 	TCanvas *c1 = new TCanvas("c1");
-	TLegend *l1 = new TLegend(0.75,0.75,0.88,0.88);
+	//TLegend *l1 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l1 = new TLegend(0.73,0.32,0.88,0.55);
 	//(p,a)
 	name = "pa_ydcsi";
 	auto iter = histMap.find(name);
@@ -199,7 +189,7 @@ void Run_MakePlots()
 
 	//plot Sd1-Sd2 particle ID
 	TCanvas *c2 = new TCanvas("c2");
-	TLegend *l2 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l2 = new TLegend(0.73,0.32,0.88,0.55);
 	//(p,a)
 	name = "pa_sd1sd2";
 	iter = histMap.find(name);
@@ -242,6 +232,20 @@ void Run_MakePlots()
 		l2->AddEntry(histo,"^{41}K(p,2#alpha)","f");
 		histo->Draw("scat same");
 	}
+	//(p,a)(a) w/ resonant alpha decay
+	name = "paa_res_sd1sd2";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetMarkerColor(3);
+		histo->SetFillColor(3);
+		histo->SetMarkerStyle(20);
+		histo->SetMarkerSize(0.3);
+		c2->cd();
+		l2->AddEntry(histo,"^{41}K(p,#alpha)^{38}Ar*(#alpha)","f");
+		histo->Draw("scat same");
+	}
 	//finish & save
 	l2->Draw();
 	outputfile->cd();
@@ -250,7 +254,7 @@ void Run_MakePlots()
 
 	//plot Yd-CsI energy vs. angle
 	TCanvas *c3 = new TCanvas("c3");
-	TLegend *l3 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l3 = new TLegend(0.73,0.32,0.88,0.55);
 	//(p,a)
 	name = "pa_ydET";
 	iter = histMap.find(name);
@@ -285,9 +289,9 @@ void Run_MakePlots()
 	c3->Write();
 	c3->Close();
 
-	//plot Yd-CsI energy vs. angle
+	//plot Sd1-Sd2 energy vs. angle
 	TCanvas *c4 = new TCanvas("c4");
-	TLegend *l4 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l4 = new TLegend(0.73,0.32,0.88,0.55);
 	//(p,a)
 	name = "pa_sdET";
 	iter = histMap.find(name);
@@ -330,6 +334,20 @@ void Run_MakePlots()
 		l4->AddEntry(histo,"^{41}K(p,2#alpha)","f");
 		histo->Draw("scat same");
 	}
+	//(p,a)(a) w/ resonant alpha decay
+	name = "paa_res_sdET";
+	iter = histMap.find(name);
+	if(iter != histMap.end())
+	{
+		auto histo = iter->second;
+		histo->SetMarkerColor(3);
+		histo->SetFillColor(3);
+		histo->SetMarkerStyle(20);
+		histo->SetMarkerSize(0.3);
+		c4->cd();
+		l4->AddEntry(histo,"^{41}K(p,#alpha)^{38}Ar*(#alpha)","f");
+		histo->Draw("scat same");
+	}
 	//finish & save
 	l4->Draw();
 	outputfile->cd();
@@ -338,7 +356,7 @@ void Run_MakePlots()
 
 	//plot Yd-CsI particle ID for (Ag,Ag)
 	TCanvas *c5 = new TCanvas("c5");
-	TLegend *l5 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l5 = new TLegend(0.73,0.32,0.88,0.55);
 	//(Ag,Ag) w/o tgt
 	name = "AgAg_notgt_ydcsi";
 	iter = histMap.find(name);
@@ -375,7 +393,7 @@ void Run_MakePlots()
 
 	//plot Yd-CsI particle ID for (Ag,Ag)
 	TCanvas *c6 = new TCanvas("c6");
-	TLegend *l6 = new TLegend(0.75,0.75,0.88,0.88);
+	TLegend *l6 = new TLegend(0.73,0.32,0.88,0.55);
 	//(Ag,Ag) w/o tgt
 	name = "AgAg_notgt_sd1sd2";
 	iter = histMap.find(name);
