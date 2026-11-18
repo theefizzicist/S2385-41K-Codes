@@ -87,7 +87,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 	//variables for sprintf
 	int n;
-	char filename[100],txtname[100];
+	char filename[100],r_txtname[100],s_txtname[100];
 	char chNum[10];
 	//format input filename
 	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d.root", runNumber);	
@@ -101,31 +101,41 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	}
 	std::printf("\nProcessing data in %s\n",filename);
 
-	int chOffset;
-	std::string energyBranch, channelBranch;
-	if(det=="sd1s") //TODO: really the rings and sectors should be calibrated together; not independent variables...
+	int nRings = 24; int nSectors = 32;
+	int s_chOffset, r_chOffset;
+	std::string s_energyBranch, s_channelBranch, r_energyBranch, r_channelBranch;
+	if(det=="sd1s")
 	{
-		chOffset = 160;
-		energyBranch = "det.TSd1sADC";
-		channelBranch = "det.TSd1sChannel";
+		s_chOffset = 160;
+		s_energyBranch = "det.TSd1sADC";
+		s_channelBranch = "det.TSd1sChannel";
 	}
 	else if(det=="sd1r")
 	{
-		chOffset = 128;
-		energyBranch = "det.TSd1rADC";
-		channelBranch = "det.TSd1rChannel";
+		r_chOffset = 128;
+		r_energyBranch = "det.TSd1rADC";
+		r_channelBranch = "det.TSd1rChannel";
+	}
+	else if(det=="sd1") //TODO: working on fitting rings & sectors together
+	{
+		s_chOffset = 160;
+		s_energyBranch = "det.TSd1sADC";
+		s_channelBranch = "det.TSd1sChannel";
+		r_chOffset = 128;
+		r_energyBranch = "det.TSd1rADC";
+		r_channelBranch = "det.TSd1rChannel";
 	}
 	else if(det=="sd2s")
 	{
-		chOffset = 96;
-		energyBranch = "det.TSd2sADC";
-		channelBranch = "det.TSd2sChannel";
+		s_chOffset = 96;
+		s_energyBranch = "det.TSd2sADC";
+		s_channelBranch = "det.TSd2sChannel";
 	}
 	else if(det=="sd2r")
 	{
-		chOffset = 64;
-		energyBranch = "det.TSd2rADC";
-		channelBranch = "det.TSd2rChannel";
+		r_chOffset = 64;
+		r_energyBranch = "det.TSd2rADC";
+		r_channelBranch = "det.TSd2rChannel";
 	}
 	else
 	{
@@ -133,14 +143,14 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		return;
 	}
 
-	//format pedestal filename
-	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_%s_tree012564.txt", det.data());
+	//format ring pedestal filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_%sr_tree012564.txt", det.data());
 	std::printf("Reading pedestals from %s\n",filename);
 	//storage variables
 	std::string junk;
 	int gchan;
 	double ped;
-	std::vector<double> pedestals;
+	std::vector<double> r_pedestals(nRings), s_pedestals(nSectors);
 	//open file
 	std::ifstream input(filename);
 	if(!input.is_open())
@@ -154,19 +164,21 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	while(input>>gchan)
 	{
 		input>>ped;
-		pedestals.push_back(ped);
+		r_pedestals[gchan-r_chOffset] = ped;
 	}
 	input.close();
 
-	//format log output filename
+	//format log output filename (one file for rings & sectors)
 	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/log_calib_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
 	std::printf("Writing histograms to %s\n",filename);
 	//create output file
 	TFile* logfile = TFile::Open(filename,"RECREATE");
 
-	//format calibration output filename
-	n = std::sprintf(txtname, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%s_gain%d_tree%06d.txt", det.data(),gain,runNumber);
-	std::printf("Writing gains to %s\n",txtname);
+	//format calibration output filename (separate files for rings & sectors)
+	n = std::sprintf(r_txtname, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%sr_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing ring gains to %s\n",r_txtname);
+	n = std::sprintf(s_txtname, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%ss_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing sector gains to %s\n",s_txtname);
 
 	//some variables
 	std::vector<double> alphaEnergy = {5.1549,5.48556,5.80477}; // MeV, alpha peaks
@@ -180,15 +192,16 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	TSpectrum tspec;
 	double distance, radius, theta;
 	double thickness, E, dE;
-	int nRings = 24; int nSectors = 32;
 	std::vector<double> tempVec;
 	std::vector<std::vector<double>> measuredEnergy; // {alpha1, alpha2, alpha3, ...} for each ring
-	std::vector<std::array<double,2>> outParams; // [pedestal, gain] for each ring
+	std::vector<std::array<double,2>> r_outParams, s_outParams; // [pedestal, gain] for each ring
 
 	//initialize TTreeReader
 	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderArray<int> rawADC(*reader, energyBranch.data());
-	TTreeReaderArray<int> localChannel(*reader, channelBranch.data());
+	TTreeReaderArray<int> r_rawADC(*reader, r_energyBranch.data());
+	TTreeReaderArray<int> r_localChannel(*reader, r_channelBranch.data());
+	TTreeReaderArray<int> s_rawADC(*reader, s_energyBranch.data());
+	TTreeReaderArray<int> s_localChannel(*reader, s_channelBranch.data());
 
 	std::printf("\nGenerating raw histograms...\n");
 	
@@ -197,13 +210,13 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	auto nevents = reader->GetEntries();
 	while(reader->Next())
 	{
-		for(size_t i=0; i<rawADC.GetSize(); i++)
+		for(size_t i=0; i<r_rawADC.GetSize(); i++)
 		{
 			//force leading zero in name
-			n = sprintf(chNum,"%02d",localChannel[i]);
+			n = sprintf(chNum,"%02d",r_localChannel[i]);
 			name = "channel_";
 			name += chNum;
-			MyFill(histMap,name,";raw ADC channel",nbins,minx,maxx,rawADC[i]);
+			MyFill(histMap,name,";raw ADC channel",nbins,minx,maxx,r_rawADC[i]);
 		}
 	}
 
@@ -219,7 +232,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	}
 	//also print source position
 	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
-	if(det=="sd1s" || det=="sd1r")
+	if(det=="sd1s" || det=="sd1r" || det=="sd1")
 	{
 		distance = geo.Sd1Distance - sourceZ; // mm
 		thickness = geo.Sd1Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
@@ -270,7 +283,10 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 	std::printf("\nFinding & fitting peaks...\n");
 	//TODO: linear fit for rings only (figure out sectors later)
-	outParams.resize(nRings);
+	r_outParams.resize(nRings);
+	//create part directory
+	logfile->cd();
+	TDirectory *partDir = logfile->mkdir("rings");
 	
 	//analyze each histogram
 	for(auto& iter : histMap)
@@ -282,8 +298,8 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		auto histo = iter.second;
 
 		//create channel subdirectory
-		logfile->cd();
-		TDirectory *chanDir = logfile->mkdir(title.data());
+		partDir->cd();
+		TDirectory *chanDir = partDir->mkdir(title.data());
 
 		//find peaks
 		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
@@ -306,12 +322,12 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			}
 			//fit function: slope = 1/gain
 			TF1 linFit("linFit","[0]*x+[1]");
-			linFit.FixParameter(1,pedestals[lchan]);
+			linFit.FixParameter(1,r_pedestals[lchan]);
 			//do fit
 			graph.Fit(&linFit,"Q");
 			//store fit parameters
-			outParams[lchan][0] = 1./linFit.GetParameter(0);
-			outParams[lchan][1] = linFit.GetParameter(1);
+			r_outParams[lchan][0] = 1./linFit.GetParameter(0);
+			r_outParams[lchan][1] = linFit.GetParameter(1);
 			//write TGraph fit
 			chanDir->cd();
 			graph.SetMarkerStyle(20);
@@ -320,21 +336,28 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		else
 		{
 			std::printf("WARNING: TSpectrum found %i peaks instead of 3 for %s\n",tspec.GetNPeaks(),title.data());
-			outParams[lchan][0] = 0.;
-			outParams[lchan][1] = 0.;
+			r_outParams[lchan][0] = 0.;
+			r_outParams[lchan][1] = 0.;
 		}
 
 		//write raw histogram
 		chanDir->cd();
 		histo->Write("foundPeaks");
 	}
+	std::printf("Rings done.\n");
+
+	//create part directory
+	logfile->cd();
+	partDir = logfile->mkdir("sectors");
+	//TODO: loop over sector histograms & do fitting
+	//std::printf("Sectors done.\n");
 
 	//write parameters to txt file
-	std::ofstream txtout(txtname);
+	std::ofstream txtout(r_txtname);
 	txtout << "ch\tpedestal\tgain"<<std::endl;
-	for(int i=0; i<outParams.size(); i++)
+	for(int i=0; i<r_outParams.size(); i++)
 	{
-		txtout << i+chOffset << "\t" << outParams[i][1] << "\t" << outParams[i][0] << std::endl;
+		txtout << i+r_chOffset << "\t" << r_outParams[i][1] << "\t" << r_outParams[i][0] << std::endl;
 	}
 	txtout.close();
 
@@ -543,6 +566,7 @@ void CalibrateS3()
 	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Configurations/geometry.txt";
 	
 	/***gain 15 (to check code works)***/
+	CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
 	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
 	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,200,600);
 
