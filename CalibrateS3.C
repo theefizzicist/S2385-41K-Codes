@@ -542,7 +542,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 	input.close();
 
 	//format calibration output filename
-	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/histo_%s_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/histo_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
 	std::printf("Writing histogram to %s\n",filename);
 	//create output file
 	TFile* outfile = TFile::Open(filename,"RECREATE");
