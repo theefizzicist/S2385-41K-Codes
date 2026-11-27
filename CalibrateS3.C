@@ -343,6 +343,20 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		{
 			//store peak positions
 			double* peaks = tspec.GetPositionX();
+			//fit function: gaus
+			TF1 g0("g0","gaus"); //peak 1
+			TF1 g1("g1","gaus"); //peak 2
+			TF1 g2("g2","gaus"); //peak 3
+			//fit histogram in select ranges
+			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25);
+			histo->Fit(&g1,"Q+","",peaks[1]-25,peaks[1]+25);
+			histo->Fit(&g2,"Q+","",peaks[2]-25,peaks[2]+25);
+			std::printf("Resuls for %s:\n",title.data());
+			std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			std::printf("peak 2 search %f --> %f fit\n",peaks[1],g1.GetParameter(1));
+			std::printf("peak 3 search %f --> %f fit \n\n",peaks[2],g2.GetParameter(1));
+			//store fit parameter (mean)
+			double fits[3] = {g0.GetParameter(1),g1.GetParameter(1),g2.GetParameter(1)};
 			//TODO: get error from peak sigma? height?
 			//sort lowest to highest X position
 			std::vector<int> index(3);
@@ -352,7 +366,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			//graph.SetPoint(0,0,pedestals[rchan]); //DELETE: for debug only!!!
 			for(int i=0; i<3; i++)
 			{
-				graph.SetPoint(i,measuredEnergy[rchan][i],peaks[index[i]]);
+				graph.SetPoint(i,measuredEnergy[rchan][i],fits[index[i]]);
 				//graph.SetPoint(i+1,measuredEnergy[rchan][i],peaks[index[i]]); //DELETE: for debug only!!!
 			}
 			//fit function: slope = 1/gain
