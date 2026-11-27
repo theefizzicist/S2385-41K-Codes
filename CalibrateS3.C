@@ -137,6 +137,15 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		r_energyBranch = "det.TSd2rADC";
 		r_channelBranch = "det.TSd2rChannel";
 	}
+	else if(det=="sd2") //TODO: working on fitting rings & sectors together
+	{
+		s_chOffset = 96;
+		s_energyBranch = "det.TSd2sADC";
+		s_channelBranch = "det.TSd2sChannel";
+		r_chOffset = 64;
+		r_energyBranch = "det.TSd2rADC";
+		r_channelBranch = "det.TSd2rChannel";
+	}
 	else
 	{
 		std::printf("ERROR: Unknown detector type. Exiting...\n");
@@ -272,7 +281,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		distance = geo.Sd1Distance - sourceZ; // mm
 		thickness = geo.Sd1Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
 	}
-	else if(det=="sd2s" || det=="sd2r")
+	else if(det=="sd2s" || det=="sd2r" || det=="sd2")
 	{
 		distance = geo.Sd2Distance - sourceZ; // mm
 		thickness = geo.Sd2Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
@@ -657,11 +666,12 @@ void CalibrateS3()
 	
 	/***gain 15 (to check code works)***/
 	CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
+	CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",15,12566,200,600);
 	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
 	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,200,600);
 
-	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Oct26",40);
-	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Oct28",40);
+	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Oct26",100);//40 bins?
+	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Oct28",100);
 
 	/***gain 6 (closest to real Sd2 data)***/
 	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,20,120);
