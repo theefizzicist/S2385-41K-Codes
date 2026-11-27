@@ -514,7 +514,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 	double thickness, E;
 	std::vector<double> thetaVec(nRings);
 
-	//format calibration filename
+	//format calibration input filename
 	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%s_gain%d_tree%06d_%s.txt", det.data(),gain,runNumber,suffix.data());
 	std::printf("Reading calibration from %s\n",filename);
 	//storage variables
@@ -541,8 +541,8 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 	}
 	input.close();
 
-	//format calibration output filename
-	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/histo_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
+	//format histogram output filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/histo_%s_gain%d_tree%06d_%s.root", det.data(),gain,runNumber,suffix.data());
 	std::printf("Writing histogram to %s\n",filename);
 	//create output file
 	TFile* outfile = TFile::Open(filename,"RECREATE");
