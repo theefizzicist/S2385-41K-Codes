@@ -31,6 +31,7 @@ R__ADD_INCLUDE_PATH(/home/keilah/keilah/newIris/src/configuration)
 #include "eloss.h"
 
 // C++
+#include <cmath>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -82,6 +83,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 // function for alpha calibration
 void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600, int sigma=2)
 {
+	bool debugFlag = false;
 	std::printf("\nRunning CalibrateAlpha()...\n");
 	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
 
@@ -104,19 +106,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	int nRings = 24; int nSectors = 32;
 	int s_chOffset, r_chOffset;
 	std::string s_energyBranch, s_channelBranch, r_energyBranch, r_channelBranch;
-	if(det=="sd1s")
-	{
-		s_chOffset = 160;
-		s_energyBranch = "det.TSd1sADC";
-		s_channelBranch = "det.TSd1sChannel";
-	}
-	else if(det=="sd1r")
-	{
-		r_chOffset = 128;
-		r_energyBranch = "det.TSd1rADC";
-		r_channelBranch = "det.TSd1rChannel";
-	}
-	else if(det=="sd1") //TODO: working on fitting rings & sectors together
+	if(det=="sd1")
 	{
 		s_chOffset = 160;
 		s_energyBranch = "det.TSd1sADC";
@@ -125,19 +115,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		r_energyBranch = "det.TSd1rADC";
 		r_channelBranch = "det.TSd1rChannel";
 	}
-	else if(det=="sd2s")
-	{
-		s_chOffset = 96;
-		s_energyBranch = "det.TSd2sADC";
-		s_channelBranch = "det.TSd2sChannel";
-	}
-	else if(det=="sd2r")
-	{
-		r_chOffset = 64;
-		r_energyBranch = "det.TSd2rADC";
-		r_channelBranch = "det.TSd2rChannel";
-	}
-	else if(det=="sd2") //TODO: working on fitting rings & sectors together
+	else if(det=="sd2")
 	{
 		s_chOffset = 96;
 		s_energyBranch = "det.TSd2sADC";
@@ -225,7 +203,8 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	double thickness, E, dE;
 	std::vector<double> tempVec;
 	std::vector<std::vector<double>> measuredEnergy; // {alpha1, alpha2, alpha3, ...} for each ring
-	std::vector<std::array<double,2>> r_outParams, s_outParams; // [pedestal, gain] for each ring
+	std::vector<double> avgMeasuredE; // expected energy for each sector
+	std::vector<std::array<double,2>> r_outParams, s_outParams; // [pedestal, gain] for each ring/sector
 
 	//initialize TTreeReader
 	TTreeReader* reader = new TTreeReader("Iris",infile);
@@ -246,21 +225,33 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		{
 			//force leading zero in name
 			n = sprintf(r_chNum,"%02d",r_localChannel[i]);
-			name = "channel_";
+			name = "channel_r";
 			name += r_chNum;
 			MyFill(r_histMap,name,";raw ADC channel",nbins,minx,maxx,r_rawADC[i]);
 
 			//one histogram for each sector-ring combination
-			for(size_t i=0; i<s_rawADC.GetSize(); i++)
-			{
-				//force leading zero in name
-				n = sprintf(s_chNum,"%02d",s_localChannel[i]);
-				name = "channel_";
-				name += s_chNum;
-				name += "_r";
-				name += r_chNum;
-				MyFill(s_histMap,name,";raw ADC channel",nbins,minx,maxx,s_rawADC[i]);
-			}
+			//if(r_localChannel[i]==0)
+			//{
+			//	for(size_t i=0; i<s_rawADC.GetSize(); i++)
+			//	{
+			//		//force leading zero in name
+			//		n = sprintf(s_chNum,"%02d",s_localChannel[i]);
+			//		name = "channel_";
+			//		name += s_chNum;
+			//		name += "_r";
+			//		name += r_chNum;
+			//		MyFill(s_histMap,name,";raw ADC channel",nbins,minx,maxx,s_rawADC[i]);
+			//	}
+			//}
+		}
+		//one histogram for each sector
+		for(size_t i=0; i<s_rawADC.GetSize(); i++)
+		{
+			//force leading zero in name
+			n = sprintf(s_chNum,"%02d",s_localChannel[i]);
+			name = "channel_s";
+			name += s_chNum;
+			MyFill(s_histMap,name,";raw ADC channel",nbins,minx,maxx,s_rawADC[i]);
 		}
 	}
 
@@ -276,12 +267,12 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	}
 	//also print source position
 	std::printf("\nSOURCE POSITION = %f\n",sourceZ);
-	if(det=="sd1s" || det=="sd1r" || det=="sd1")
+	if(det=="sd1")
 	{
 		distance = geo.Sd1Distance - sourceZ; // mm
 		thickness = geo.Sd1Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
 	}
-	else if(det=="sd2s" || det=="sd2r" || det=="sd2")
+	else if(det=="sd2")
 	{
 		distance = geo.Sd2Distance - sourceZ; // mm
 		thickness = geo.Sd2Thickness * 2.3212 * 0.1; // um*g/cm^3*0.1
@@ -291,16 +282,17 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	alpha.getInfo("/home/keilah/keilah/newIris/",2,2);
 	alpha.Print();
 	alpha.EL.makeCatimaTables(alpha.A,alpha.Z,geo.MFoil,geo.MTgt,alpha.mass);
-	//std::printf("alphas = {%.3f, %.3f, %.3f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
+	if(debugFlag)std::printf("alphas = {%.3f, %.3f, %.3f MeV}\n",alphaEnergy[0],alphaEnergy[1],alphaEnergy[2]);
 	
 	//calculate eloss for each ring
+	avgMeasuredE.resize(alphaEnergy.size()); //TODO: confirm all entries initialized as 0?
 	for(int i=0; i<nRings; i++)
 	{
 		//start with radius at center of each ring
 		radius = geo.SdInnerRadius+(i+0.5)*(geo.SdOuterRadius-geo.SdInnerRadius)/nRings;
 		//then calculate angle (radians)
 		theta = std::atan(radius/distance);
-		//std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,theta*TMath::RadToDeg());
+		if(debugFlag)std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,theta*TMath::RadToDeg());
 		//clear temporary storage
 		tempVec.clear();
 		for(int j=0; j<alphaEnergy.size(); j++)//loop over alpha peaks
@@ -315,19 +307,21 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			E -= eloss(alpha, 13. / 27., E, 0.1 * 2.702 * 0.3 / std::cos(theta), IrisMaterial::Al);  // second metal
 			E -= eloss(alpha, 5. / 10., E, 0.1 * 2.3502 * 0.5 / std::cos(theta), IrisMaterial::B);	  // boron junction implant
 			dE = eloss(alpha, 14. / 28., E, thickness / std::cos(theta), IrisMaterial::Si);
-			//std::printf("E in Si = %.3f MeV\n",dE);
+			if(debugFlag)std::printf("E in Si = %.3f MeV\n",dE);
 
 			//store this dE
 			tempVec.push_back(dE);
+			//calculate average alpha peak energies
+			avgMeasuredE[j]+= (dE/nRings);
 		}
 		//store all 3 dE's
 		measuredEnergy.push_back(tempVec);
-		//std::printf("alpha energies: %.2f, %.2f, %.2f MeV\n",measuredEnergy[i][0],measuredEnergy[i][1],measuredEnergy[i][2]);
+		if(debugFlag)std::printf("alpha energies: %.2f, %.2f, %.2f MeV\n",measuredEnergy[i][0],measuredEnergy[i][1],measuredEnergy[i][2]);
 	}
 
 	std::printf("\nFinding & fitting peaks...\n");
-	//TODO: linear fit for rings only (figure out sectors later)
 	r_outParams.resize(nRings);
+	s_outParams.resize(nSectors);
 	//create part directory
 	logfile->cd();
 	TDirectory *partDir = logfile->mkdir("rings");
@@ -337,7 +331,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	{
 		//get histogram name
 		auto title = iter.first;
-		int rchan = std::stoi(title.substr(8,2));
+		int rchan = std::stoi(title.substr(9,2));
 		//get histogram
 		auto histo = iter.second;
 
@@ -412,37 +406,66 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 	{
 		//get histogram name
 		auto title = iter.first;
-		int schan = std::stoi(title.substr(8,2));
-		int rchan = std::stoi(title.substr(12,2));
+		int schan = std::stoi(title.substr(9,2));
 		//get histogram
 		auto histo = iter.second;
 
 		//create channel subdirectory
 		partDir->cd();
-		TDirectory *chanDir = partDir->mkdir(title.data()); //TODO: confirm the directory structure still works
+		TDirectory *chanDir = partDir->mkdir(title.data());
 
 		//find peaks
 		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
-		tspec.Search(histo,sigma);
+		tspec.Search(histo,sigma,"",0.25);
 		if(tspec.GetNPeaks() == 3)
 		{
 			//store peak positions
 			double* peaks = tspec.GetPositionX();
+			//fit function: gaus
+			TF1 g0("g0","gaus"); //peak 1
+			TF1 g1("g1","gaus"); //peak 2
+			TF1 g2("g2","gaus"); //peak 3
+			//fit histogram in select ranges
+			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25);
+			histo->Fit(&g1,"Q+","",peaks[1]-25,peaks[1]+25);
+			histo->Fit(&g2,"Q+","",peaks[2]-25,peaks[2]+25);
+			std::printf("Resuls for %s:\n",title.data());
+			std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			std::printf("peak 2 search %f --> %f fit\n",peaks[1],g1.GetParameter(1));
+			std::printf("peak 3 search %f --> %f fit \n\n",peaks[2],g2.GetParameter(1));
+			//store fit parameter (mean)
+			double fits[3] = {g0.GetParameter(1),g1.GetParameter(1),g2.GetParameter(1)};
 			//TODO: get error from peak sigma? height?
 			//sort lowest to highest X position
 			std::vector<int> index(3);
 			TMath::Sort(3,peaks,index.data(),false); //false = increasing order
+			//make a graph: x = MeV, y = ADC
+			TGraph graph;
+			//graph.SetPoint(0,0,pedestals[rchan]); //DELETE: for debug only!!!
 			for(int i=0; i<3; i++)
 			{
-				//TODO: must store the peak positions and their expected energy somehow...
-				//graph.SetPoint(i,measuredEnergy[rchan][i],peaks[index[i]]);
-				//graph.SetPoint(i+1,measuredEnergy[rchan][i],peaks[index[i]]); //DELETE: for debug only!!!
+				graph.SetPoint(i,avgMeasuredE[i],fits[index[i]]);
+				//graph.SetPoint(i,avgMeasuredE[i],peaks[index[i]]);
+				//graph.SetPoint(i+1,avgMeasuredE[i],peaks[index[i]]); //DELETE: for debug only!!!
 			}
+			//fit function: slope = 1/gain
+			TF1 linFit("linFit","[0]*x+[1]");
+			linFit.FixParameter(1,s_pedestals[schan]);
+			//do fit
+			graph.Fit(&linFit,"Q");
+			//store fit parameters
+			s_outParams[schan][0] = 1./linFit.GetParameter(0);
+			s_outParams[schan][1] = linFit.GetParameter(1);
+			//write TGraph fit
+			chanDir->cd();
+			graph.SetMarkerStyle(20);
+			graph.Write("calibrationFit");
 		}
 		else
 		{
 			std::printf("WARNING: TSpectrum found %i peaks instead of 3 for %s\n",tspec.GetNPeaks(),title.data());
-			//TODO: what parameters should be set? to what "defult" values?
+			s_outParams[schan][0] = 0.;
+			s_outParams[schan][1] = 0.;
 		}
 
 		//write raw histogram
@@ -472,6 +495,7 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, std::string suffix, double nybins)
 {
+	bool debugFlag = false;
 	std::printf("\nRunning PlotBackAlpha()...\n");
 	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
 
@@ -597,7 +621,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 	{
 		radius = geo.SdInnerRadius+(i+0.5)*(geo.SdOuterRadius-geo.SdInnerRadius)/nRings;
 		thetaVec[i] = std::atan(radius/distance);
-		//std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,thetaVec[i]*TMath::RadToDeg());
+		if(debugFlag)std::printf("Ring %d: radius = %.2f mm, distance = %.2f mm, theta = %.2f deg\n",i,radius,distance,thetaVec[i]*TMath::RadToDeg());
 	}
 
 	//generate catima dedx files
@@ -653,6 +677,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 // function for (Ag,Ag) elastic scattering calibration
 void CalibrateAg()
 {
+	bool debugFlag = false;
 	std::printf("\nRunning CalibrateAg()...\n");
 	//
 	std::printf("\nFinished CalibrateAg()!\n");
@@ -667,8 +692,6 @@ void CalibrateS3()
 	/***gain 15 (to check code works)***/
 	CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
 	CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",15,12566,200,600);
-	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
-	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,200,600);
 
 	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Oct26",100);//40 bins?
 	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Oct28",100);
