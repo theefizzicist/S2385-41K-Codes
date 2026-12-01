@@ -81,7 +81,7 @@ void MyFill(std::unordered_map<std::string, TH1*>& map, const std::string& name,
 }
 
 // function for alpha calibration
-void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600, int sigma=2)
+void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600, int width=25, int sigma=2)
 {
 	bool debugFlag = false;
 	std::printf("\nRunning CalibrateAlpha()...\n");
@@ -229,17 +229,15 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			name += r_chNum;
 			MyFill(r_histMap,name,";raw ADC channel",nbins,minx,maxx,r_rawADC[i]);
 
-			//one histogram for each sector-ring combination
+			//one histogram for each sector (ring0 coincidences only)
 			//if(r_localChannel[i]==0)
 			//{
 			//	for(size_t i=0; i<s_rawADC.GetSize(); i++)
 			//	{
 			//		//force leading zero in name
 			//		n = sprintf(s_chNum,"%02d",s_localChannel[i]);
-			//		name = "channel_";
+			//		name = "channel_s"; //TODO: change title if I keep this ring0 condition
 			//		name += s_chNum;
-			//		name += "_r";
-			//		name += r_chNum;
 			//		MyFill(s_histMap,name,";raw ADC channel",nbins,minx,maxx,s_rawADC[i]);
 			//	}
 			//}
@@ -351,9 +349,9 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			TF1 g1("g1","gaus"); //peak 2
 			TF1 g2("g2","gaus"); //peak 3
 			//fit histogram in select ranges
-			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25);
-			histo->Fit(&g1,"Q+","",peaks[1]-25,peaks[1]+25);
-			histo->Fit(&g2,"Q+","",peaks[2]-25,peaks[2]+25);
+			histo->Fit(&g0,"Q+","",peaks[0]-width,peaks[0]+width);
+			histo->Fit(&g1,"Q+","",peaks[1]-width,peaks[1]+width);
+			histo->Fit(&g2,"Q+","",peaks[2]-width,peaks[2]+width);
 			std::printf("Resuls for %s:\n",title.data());
 			std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
 			std::printf("peak 2 search %f --> %f fit\n",peaks[1],g1.GetParameter(1));
@@ -396,6 +394,16 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		chanDir->cd();
 		histo->Write("foundPeaks");
 	}
+
+	//write ring parameters to txt file
+	std::ofstream r_txtout(r_txtname);
+	r_txtout << "ch\tpedestal\tgain"<<std::endl;
+	for(int i=0; i<r_outParams.size(); i++)
+	{
+		r_txtout << i+r_chOffset << "\t" << r_outParams[i][1] << "\t" << r_outParams[i][0] << std::endl;
+	}
+	r_txtout.close();
+
 	std::printf("Rings done.\n");
 
 	//create part directory
@@ -426,9 +434,9 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 			TF1 g1("g1","gaus"); //peak 2
 			TF1 g2("g2","gaus"); //peak 3
 			//fit histogram in select ranges
-			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25);
-			histo->Fit(&g1,"Q+","",peaks[1]-25,peaks[1]+25);
-			histo->Fit(&g2,"Q+","",peaks[2]-25,peaks[2]+25);
+			histo->Fit(&g0,"Q+","",peaks[0]-width,peaks[0]+width);
+			histo->Fit(&g1,"Q+","",peaks[1]-width,peaks[1]+width);
+			histo->Fit(&g2,"Q+","",peaks[2]-width,peaks[2]+width);
 			std::printf("Resuls for %s:\n",title.data());
 			std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
 			std::printf("peak 2 search %f --> %f fit\n",peaks[1],g1.GetParameter(1));
@@ -472,16 +480,17 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 		chanDir->cd();
 		histo->Write("foundPeaks");
 	}
-	std::printf("Sectors done.\n");
-
-	//write parameters to txt file
-	std::ofstream txtout(r_txtname);
-	txtout << "ch\tpedestal\tgain"<<std::endl;
-	for(int i=0; i<r_outParams.size(); i++)
+	
+	//write sector parameters to txt file
+	std::ofstream s_txtout(s_txtname);
+	s_txtout << "ch\tpedestal\tgain"<<std::endl;
+	for(int i=0; i<s_outParams.size(); i++)
 	{
-		txtout << i+r_chOffset << "\t" << r_outParams[i][1] << "\t" << r_outParams[i][0] << std::endl;
+		s_txtout << i+s_chOffset << "\t" << s_outParams[i][1] << "\t" << s_outParams[i][0] << std::endl;
 	}
-	txtout.close();
+	s_txtout.close();
+
+	std::printf("Sectors done.\n");
 
 	//close & delete
 	logfile->Close();
