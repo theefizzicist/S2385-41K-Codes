@@ -699,15 +699,15 @@ void CalibrateS3()
 	std::string geometryFile = "/home/keilah/keilah/S2385_41K/Configurations/geometry.txt";
 	
 	/***gain 15 (to check code works)***/
-	CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
-	CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",15,12566,200,600);
+	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
+	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",15,12566,200,600);
 
 	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Oct26",100);//40 bins?
 	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Oct28",100);
 
 	/***gain 6 (closest to real Sd2 data)***/
-	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,20,120);
-	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2r",6,11976,0,100,1); //sigma=1
+	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",4,11976,20,120,3,1); //width=3,sigma=1
+	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",6,11976,0,100,4); //width=4
 
 	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,"Oct27",20);
 	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",6,11976,"Oct28",20);
