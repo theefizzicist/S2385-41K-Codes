@@ -105,23 +105,23 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 	int nRings = 24; int nSectors = 32;
 	int s_chOffset, r_chOffset;
-	std::string s_energyBranch, s_channelBranch, r_energyBranch, r_channelBranch;
+	std::string s_ADCBranch, s_channelBranch, r_ADCBranch, r_channelBranch;
 	if(det=="sd1")
 	{
 		s_chOffset = 160;
-		s_energyBranch = "det.TSd1sADC";
+		s_ADCBranch = "det.TSd1sADC";
 		s_channelBranch = "det.TSd1sChannel";
 		r_chOffset = 128;
-		r_energyBranch = "det.TSd1rADC";
+		r_ADCBranch = "det.TSd1rADC";
 		r_channelBranch = "det.TSd1rChannel";
 	}
 	else if(det=="sd2")
 	{
 		s_chOffset = 96;
-		s_energyBranch = "det.TSd2sADC";
+		s_ADCBranch = "det.TSd2sADC";
 		s_channelBranch = "det.TSd2sChannel";
 		r_chOffset = 64;
-		r_energyBranch = "det.TSd2rADC";
+		r_ADCBranch = "det.TSd2rADC";
 		r_channelBranch = "det.TSd2rChannel";
 	}
 	else
@@ -208,9 +208,9 @@ void CalibrateAlpha(std::string geoFile, double sourceZ, std::string det, int ga
 
 	//initialize TTreeReader
 	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderArray<int> r_rawADC(*reader, r_energyBranch.data());
+	TTreeReaderArray<int> r_rawADC(*reader, r_ADCBranch.data());
 	TTreeReaderArray<int> r_localChannel(*reader, r_channelBranch.data());
-	TTreeReaderArray<int> s_rawADC(*reader, s_energyBranch.data());
+	TTreeReaderArray<int> s_rawADC(*reader, s_ADCBranch.data());
 	TTreeReaderArray<int> s_localChannel(*reader, s_channelBranch.data());
 
 	std::printf("\nGenerating raw histograms...\n");
@@ -525,29 +525,29 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 	std::printf("\nProcessing data in %s\n",filename);
 
 	int chOffset;
-	std::string energyBranch, channelBranch;
+	std::string ADCBranch, channelBranch;
 	if(det=="sd1s") //TODO: really the rings and sectors should be calibrated together; not independent variables...
 	{
 		chOffset = 160;
-		energyBranch = "det.TSd1sADC";
+		ADCBranch = "det.TSd1sADC";
 		channelBranch = "det.TSd1sChannel";
 	}
 	else if(det=="sd1r")
 	{
 		chOffset = 128;
-		energyBranch = "det.TSd1rADC";
+		ADCBranch = "det.TSd1rADC";
 		channelBranch = "det.TSd1rChannel";
 	}
 	else if(det=="sd2s")
 	{
 		chOffset = 96;
-		energyBranch = "det.TSd2sADC";
+		ADCBranch = "det.TSd2sADC";
 		channelBranch = "det.TSd2sChannel";
 	}
 	else if(det=="sd2r")
 	{
 		chOffset = 64;
-		energyBranch = "det.TSd2rADC";
+		ADCBranch = "det.TSd2rADC";
 		channelBranch = "det.TSd2rChannel";
 	}
 	else
@@ -643,7 +643,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 
 	//initialize TTreeReader
 	TTreeReader* reader = new TTreeReader("Iris",infile);
-	TTreeReaderArray<int> rawADC(*reader, energyBranch.data());
+	TTreeReaderArray<int> rawADC(*reader, ADCBranch.data());
 	TTreeReaderArray<int> localChannel(*reader, channelBranch.data());
 	
 	//loop over all entries
