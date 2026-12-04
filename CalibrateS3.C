@@ -815,7 +815,7 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 	std::printf("Writing sector gains to %s\n",s_txtname);
 
 	//some variables
-	double nbins = 4096; double minx = 0; double maxx = 4096; // specs for 1D plots
+	double nbins = 512; double minx = 0; double maxx = 4096; // specs for 1D plots
 	//for MyFill functions
 	std::string name;
 	std::unordered_map<std::string, TH1*> r_histMap, r_simHistMap; //ring histograms
@@ -844,9 +844,9 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 	//loop over all entries
 	double nloop = 0;
 	auto nevents = reader->GetEntries();
-	while(reader->Next()) //TODO: some index is out of bounds here...
+	while(reader->Next())
 	{
-		if(ICADC[0]>1340 && ICADC[0]<1700) //IC gates
+		if(ICADC.GetSize()>0 && ICADC[0]>1340 && ICADC[0]<1700) //IC gates
 		{
 			if(*r_Mul==1) //ring gates
 			{
@@ -864,9 +864,9 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 
 	//initialize TTreeReader
 	TTreeReader* simreader = new TTreeReader("Iris",simfile);
-	TTreeReaderArray<int> r_simEnergy(*simreader, r_energyBranch.data());
+	TTreeReaderArray<double> r_simEnergy(*simreader, r_energyBranch.data());
 	TTreeReaderArray<int> r_simChannel(*simreader, r_channelBranch.data());
-	TTreeReaderArray<int> s_simEnergy(*simreader, s_energyBranch.data());
+	TTreeReaderArray<double> s_simEnergy(*simreader, s_energyBranch.data());
 	TTreeReaderArray<int> s_simChannel(*simreader, s_channelBranch.data());
 	
 	//loop over all entries
@@ -877,11 +877,12 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 		//one histogram for each ring
 		for(size_t i=0; i<r_simEnergy.GetSize(); i++)
 		{
+			if(r_simChannel[i]==-1){continue;} //skip it
 			//force leading zero in name
 			n = sprintf(r_chNum,"%02d",r_simChannel[i]);
-			name = "channel_r";
+			name = "sim_r";
 			name += r_chNum;
-			MyFill(r_simHistMap,name,";raw ADC channel",nbins,minx,maxx,r_simEnergy[i]);
+			MyFill(r_simHistMap,name,";raw ADC channel",125,0,250,r_simEnergy[i]); //MeV
 		}
 		//TODO: sector histograms
 	}
@@ -896,26 +897,27 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 	{
 		//get histogram name
 		auto title = iter.first;
-		int rchan = std::stoi(title.substr(9,2));
+		int rchan = std::stoi(title.substr(5,2));
 		//get histogram
 		auto histo = iter.second;
 
 		//create channel subdirectory
 		simDir->cd();
+		TDirectory *chanDir = simDir->mkdir(title.data());
 
-		//find peaks
-		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
-		tspec.Search(histo,2,"",0.50); //TODO: experiment if sigma and threshold actually needed
+		//find sim peaks
+		histo->GetXaxis()->SetRangeUser(170,230); //MeV
+		tspec.Search(histo);
 		if(tspec.GetNPeaks() == 1)
 		{
-			//store peak positions
+			//store sim peak positions
 			double* peaks = tspec.GetPositionX();
 			//fit function: gaus
-			TF1 g0("g0","gaus"); //peak 1
-			//fit histogram in select ranges
-			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25); //TODO: experiment with fit range
-			std::printf("Resuls for %s:\n",title.data());
-			std::printf("peak search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			TF1 g0("g0","gaus");
+			//fit sim histogram in select range
+			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25);
+			if(debugFlag)std::printf("Resuls for %s:\n",title.data());
+			if(debugFlag)std::printf("peak search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
 			//TODO: get error from peak sigma? height?
 			//save expected energy (MeV)
 			r_expectedEnergy[rchan] = g0.GetParameter(1);
@@ -926,13 +928,84 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 			r_expectedEnergy[rchan] = 0.;
 		}
 
-		//write raw histogram
-		simDir->cd();
+		//write sim histogram
+		chanDir->cd();
 		histo->Write("foundPeaks");
 	}
+	//TODO: analyze each simulated sector histogram
 
 	std::printf("\nFinding & fitting peaks...\n");
 	//TODO: start here with ring fit!
+	r_outParams.resize(nRings);
+	s_outParams.resize(nSectors);
+	//create part directory
+	logfile->cd();
+	TDirectory *partDir = logfile->mkdir("rings");
+	
+	//analyze each ring histogram
+	for(auto& iter : r_histMap)
+	{
+		//get histogram name
+		auto title = iter.first;
+		int rchan = std::stoi(title.substr(9,2));
+		//get histogram
+		auto histo = iter.second;
+
+		//create channel subdirectory
+		partDir->cd();
+		TDirectory *chanDir = partDir->mkdir(title.data());
+
+		//find peaks
+		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
+		tspec.Search(histo,3);
+		if(tspec.GetNPeaks() == 1 || tspec.GetNPeaks() == 2)
+		{
+			//store peak positions
+			double* peaks = tspec.GetPositionX();
+			//fit function: gaus
+			TF1 g0("g0","gaus");
+			//fit tallest peak in select range
+			histo->Fit(&g0,"Q+","",peaks[0]-100,peaks[0]+100);
+			if(debugFlag)std::printf("Resuls for %s:\n",title.data());
+			if(debugFlag)std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			//TODO: get error from peak sigma? height?
+			//make a graph: x = MeV, y = ADC
+			TGraph graph;
+			graph.SetPoint(0,0,r_pedestals[rchan]);
+			graph.SetPoint(1,r_expectedEnergy[rchan],peaks[0]);
+			//fit function: slope = 1/gain
+			TF1 linFit("linFit","[0]*x+[1]");
+			linFit.FixParameter(1,r_pedestals[rchan]);
+			//do fit
+			graph.Fit(&linFit,"Q");
+			//store fit parameters
+			r_outParams[rchan][0] = 1./linFit.GetParameter(0);
+			r_outParams[rchan][1] = linFit.GetParameter(1);
+			//write TGraph fit
+			chanDir->cd();
+			graph.SetMarkerStyle(20);
+			graph.Write("calibrationFit");
+		}
+		else
+		{
+			std::printf("WARNING: TSpectrum found %i peaks instead of 1 for %s\n",tspec.GetNPeaks(),title.data());
+			r_outParams[rchan][0] = 0.;
+			r_outParams[rchan][1] = 0.;
+		}
+
+		//write raw histogram
+		chanDir->cd();
+		histo->Write("foundPeaks");
+	}
+
+	//write ring parameters to txt file
+	std::ofstream r_txtout(r_txtname);
+	r_txtout << "ch\tpedestal\tgain"<<std::endl;
+	for(int i=0; i<r_outParams.size(); i++)
+	{
+		r_txtout << i+r_chOffset << "\t" << r_outParams[i][1] << "\t" << r_outParams[i][0] << std::endl;
+	}
+	r_txtout.close();
 
 	std::printf("Rings done.\n");
 
