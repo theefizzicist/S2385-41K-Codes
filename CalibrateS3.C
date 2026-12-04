@@ -685,7 +685,7 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 }
 
 // function for (Ag,Ag) no target elastic scattering calibration
-void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600)
+void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, double xlow=1500, double xhigh=2000)
 {
 	bool debugFlag = false;
 	std::printf("\nRunning CalibrateAg()...\n");
@@ -741,7 +741,7 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 		std::printf("ERROR: Unknown detector type. Exiting...\n");
 		return;
 	}
-	//TODO: start with rings only
+
 	//storage variables
 	std::string junk;
 	int gchan;
@@ -846,17 +846,25 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 	auto nevents = reader->GetEntries();
 	while(reader->Next())
 	{
-		if(ICADC.GetSize()>0 && ICADC[0]>1340 && ICADC[0]<1700) //IC gates
+		if(ICADC.GetSize()>0 && ICADC[0]>1340 && ICADC[0]<1700) //IC gates (data)
 		{
-			if(*r_Mul==1) //ring gates
+			if(*r_Mul==1) //ring gates (data)
 			{
 				//force leading zero in name
 				n = sprintf(r_chNum,"%02d",r_localChannel[0]);
 				name = "channel_r";
 				name += r_chNum;
 				MyFill(r_histMap,name,";raw ADC channel",nbins,minx,maxx,r_rawADC[0]);
+
+				if(*s_Mul==1 && r_localChannel[0]==0) //sector gates (data)
+				{
+					//force leading zero in name
+					n = sprintf(s_chNum,"%02d",s_localChannel[0]);
+					name = "channel_s";
+					name += s_chNum;
+					MyFill(s_histMap,name,";raw ADC channel",nbins,minx,maxx,s_rawADC[0]);
+				}
 			}
-			//TODO: sector gates
 		}
 	}
 
@@ -864,8 +872,10 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 
 	//initialize TTreeReader
 	TTreeReader* simreader = new TTreeReader("Iris",simfile);
+	TTreeReaderValue<int> r_simMul(*simreader, r_mulBranch.data());
 	TTreeReaderArray<double> r_simEnergy(*simreader, r_energyBranch.data());
 	TTreeReaderArray<int> r_simChannel(*simreader, r_channelBranch.data());
+	TTreeReaderValue<int> s_simMul(*simreader, s_mulBranch.data());
 	TTreeReaderArray<double> s_simEnergy(*simreader, s_energyBranch.data());
 	TTreeReaderArray<int> s_simChannel(*simreader, s_channelBranch.data());
 	
@@ -874,17 +884,24 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 	nevents = simreader->GetEntries();
 	while(simreader->Next())
 	{
-		//one histogram for each ring
-		for(size_t i=0; i<r_simEnergy.GetSize(); i++)
+		if(*r_simMul==1) //ring gates (simulation)
 		{
-			if(r_simChannel[i]==-1){continue;} //skip it
+			if(r_simChannel[0]==-1){continue;} //skip ring -1 (default) from simulation
 			//force leading zero in name
-			n = sprintf(r_chNum,"%02d",r_simChannel[i]);
+			n = sprintf(r_chNum,"%02d",r_simChannel[0]);
 			name = "sim_r";
 			name += r_chNum;
-			MyFill(r_simHistMap,name,";raw ADC channel",125,0,250,r_simEnergy[i]); //MeV
+			MyFill(r_simHistMap,name,";simulated energy (MeV)",125,0,250,r_simEnergy[0]); //MeV
+
+			if(*s_simMul==1 && r_simChannel[0]==0) //sector gates (simulation)
+			{
+				//force leading zero in name
+				n = sprintf(s_chNum,"%02d",s_simChannel[0]);
+				name = "sim_s";
+				name += s_chNum;
+				MyFill(s_simHistMap,name,";simulated energy (MeV)",125,0,250,s_simEnergy[0]); //MeV
+			}
 		}
-		//TODO: sector histograms
 	}
 
 	r_expectedEnergy.resize(nRings);
@@ -932,10 +949,9 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 		chanDir->cd();
 		histo->Write("foundPeaks");
 	}
-	//TODO: analyze each simulated sector histogram
 
 	std::printf("\nFinding & fitting peaks...\n");
-	//TODO: start here with ring fit!
+
 	r_outParams.resize(nRings);
 	s_outParams.resize(nSectors);
 	//create part directory
@@ -958,9 +974,9 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 		//find peaks
 		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
 		tspec.Search(histo,3);
-		if(tspec.GetNPeaks() == 1 || tspec.GetNPeaks() == 2)
+		if(tspec.GetNPeaks() > 0)
 		{
-			//store peak positions
+			//store peak positions (automatically sorted by height)
 			double* peaks = tspec.GetPositionX();
 			//fit function: gaus
 			TF1 g0("g0","gaus");
@@ -988,7 +1004,7 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 		}
 		else
 		{
-			std::printf("WARNING: TSpectrum found %i peaks instead of 1 for %s\n",tspec.GetNPeaks(),title.data());
+			std::printf("WARNING: TSpectrum found %i peaks for %s\n",tspec.GetNPeaks(),title.data());
 			r_outParams[rchan][0] = 0.;
 			r_outParams[rchan][1] = 0.;
 		}
@@ -1009,7 +1025,75 @@ void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, 
 
 	std::printf("Rings done.\n");
 
-	//TODO: handle sectors now
+	//create part directory
+	logfile->cd();
+	partDir = logfile->mkdir("sectors");
+	//analyze each sector histogram
+	for(auto& iter : s_histMap)
+	{
+		//get histogram name
+		auto title = iter.first;
+		int schan = std::stoi(title.substr(9,2));
+		//get histogram
+		auto histo = iter.second;
+
+		//create channel subdirectory
+		partDir->cd();
+		TDirectory *chanDir = partDir->mkdir(title.data());
+
+		//find peaks
+		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
+		tspec.Search(histo,3);
+		if(tspec.GetNPeaks() > 0)
+		{
+			//store peak positions (automatically sorted by height)
+			double* peaks = tspec.GetPositionX();
+			//fit function: gaus
+			TF1 g0("g0","gaus");
+			//fit tallest peak in select range
+			histo->Fit(&g0,"Q+","",peaks[0]-100,peaks[0]+100);
+			if(debugFlag)std::printf("Resuls for %s:\n",title.data());
+			if(debugFlag)std::printf("peak 1 search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			//TODO: get error from peak sigma? height?
+			//make a graph: x = MeV, y = ADC
+			TGraph graph;
+			graph.SetPoint(0,0,s_pedestals[schan]);
+			graph.SetPoint(1,r_expectedEnergy[0],peaks[0]); //ring0 energy
+			//fit function: slope = 1/gain
+			TF1 linFit("linFit","[0]*x+[1]");
+			linFit.FixParameter(1,s_pedestals[schan]);
+			//do fit
+			graph.Fit(&linFit,"Q");
+			//store fit parameters
+			s_outParams[schan][0] = 1./linFit.GetParameter(0);
+			s_outParams[schan][1] = linFit.GetParameter(1);
+			//write TGraph fit
+			chanDir->cd();
+			graph.SetMarkerStyle(20);
+			graph.Write("calibrationFit");
+		}
+		else
+		{
+			std::printf("WARNING: TSpectrum found %i peaks for %s\n",tspec.GetNPeaks(),title.data());
+			s_outParams[schan][0] = 0.;
+			s_outParams[schan][1] = 0.;
+		}
+
+		//write raw histogram
+		chanDir->cd();
+		histo->Write("foundPeaks");
+	}
+	
+	//write sector parameters to txt file
+	std::ofstream s_txtout(s_txtname);
+	s_txtout << "ch\tpedestal\tgain"<<std::endl;
+	for(int i=0; i<s_outParams.size(); i++)
+	{
+		s_txtout << i+s_chOffset << "\t" << s_outParams[i][1] << "\t" << s_outParams[i][0] << std::endl;
+	}
+	s_txtout.close();
+
+	std::printf("Sectors done.\n");
 
 	//close & delete
 	logfile->Close();
