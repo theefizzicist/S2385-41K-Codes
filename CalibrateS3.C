@@ -684,12 +684,268 @@ void PlotBackAlpha(std::string geoFile, double sourceZ, std::string det, int gai
 
 }
 
-// function for (Ag,Ag) elastic scattering calibration
-void CalibrateAg()
+// function for (Ag,Ag) no target elastic scattering calibration
+void CalibrateAg(std::string geoFile, std::string det, int gain, int runNumber, double xlow=1200, double xhigh=1600)
 {
 	bool debugFlag = false;
 	std::printf("\nRunning CalibrateAg()...\n");
-	//
+	std::printf("DETECTOR: %s\nGAIN: %i\nRUN: %i\n",det.data(),gain,runNumber);
+
+	//variables for sprintf
+	int n;
+	char filename[100],r_txtname[100],s_txtname[100];
+	char r_chNum[10],s_chNum[10];
+	//format input filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/WorkingData/uncalibrated/tree%06d.root", runNumber);	
+	//open file
+	TFile* infile = TFile::Open(filename,"READ");
+	if(infile == nullptr || !infile->IsOpen())
+	{
+		std::printf("ERROR: Could not find %s. Exiting...\n",filename);
+		delete infile;
+		return;
+	}
+	std::printf("\nProcessing data in %s\n",filename);
+
+	int nRings = 24; int nSectors = 32;
+	int s_chOffset, r_chOffset;
+	std::string s_mulBranch, s_ADCBranch, s_energyBranch, s_channelBranch, r_mulBranch, r_energyBranch, r_ADCBranch, r_channelBranch;
+	if(det=="sd1" || det=="sd1r" || det=="sd1s")
+	{
+		s_chOffset = 160;
+		s_mulBranch = "det.TSd1sMul";
+		s_ADCBranch = "det.TSd1sADC";
+		s_energyBranch = "det.TSd1sEnergy";
+		s_channelBranch = "det.TSd1sChannel";
+		r_chOffset = 128;
+		r_mulBranch = "det.TSd1rMul";
+		r_ADCBranch = "det.TSd1rADC";
+		r_energyBranch = "det.TSd1rEnergy";
+		r_channelBranch = "det.TSd1rChannel";
+	}
+	else if(det=="sd2" || det=="sd2r" || det=="sd2s")
+	{
+		s_chOffset = 96;
+		s_mulBranch = "det.TSd2sMul";
+		s_ADCBranch = "det.TSd2sADC";
+		s_energyBranch = "det.TSd2sEnergy";
+		s_channelBranch = "det.TSd2sChannel";
+		r_chOffset = 64;
+		r_mulBranch = "det.TSd2rMul";
+		r_ADCBranch = "det.TSd2rADC";
+		r_energyBranch = "det.TSd2rEnergy";
+		r_channelBranch = "det.TSd2rChannel";
+	}
+	else
+	{
+		std::printf("ERROR: Unknown detector type. Exiting...\n");
+		return;
+	}
+	//TODO: start with rings only
+	//storage variables
+	std::string junk;
+	int gchan;
+	double ped;
+	std::vector<double> r_pedestals(nRings), s_pedestals(nSectors);
+
+	//format ring pedestal filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_%sr_tree012564.txt", det.data());
+	std::printf("Reading pedestals from %s\n",filename);
+	//open file
+	std::ifstream r_input(filename);
+	if(!r_input.is_open())
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",filename);
+		return;
+	}
+	//skip header row
+	std::getline(r_input,junk);
+	//read & store pedestals
+	while(r_input>>gchan)
+	{
+		r_input>>ped;
+		r_pedestals[gchan-r_chOffset] = ped;
+	}
+	r_input.close();
+
+	//format sector pedestal filename
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/pedestals_%ss_tree012564.txt", det.data());
+	std::printf("Reading pedestals from %s\n",filename);
+	//open file
+	std::ifstream s_input(filename);
+	if(!s_input.is_open())
+	{
+		std::printf("ERROR: Could not open %s. Exiting...\n",filename);
+		return;
+	}
+	//skip header row
+	std::getline(s_input,junk);
+	//read & store pedestals
+	while(s_input>>gchan)
+	{
+		s_input>>ped;
+		s_pedestals[gchan-s_chOffset] = ped;
+	}
+	s_input.close();
+
+	//simulation file
+	std::string sim_filename = "/home/keilah/keilah/S2385_41K/Simulation/sim_41K_AgAg_notarget.root";
+	std::printf("Reading simulation from %s\n",sim_filename.data());
+	//open file
+	TFile* simfile = TFile::Open(sim_filename.c_str(),"READ");
+	if(simfile == nullptr || !simfile->IsOpen())
+	{
+		std::printf("ERROR: Could not find %s. Exiting...\n",sim_filename.data());
+		infile->Close();
+		delete infile;
+		delete simfile;
+		return;
+	}
+
+	//format log output filename (one file for rings & sectors)
+	n = std::sprintf(filename, "/home/keilah/keilah/S2385_41K/Calibrations/log_calib_%s_gain%d_tree%06d.root", det.data(),gain,runNumber);
+	std::printf("Writing histograms to %s\n",filename);
+	//create output file
+	TFile* logfile = TFile::Open(filename,"RECREATE");
+
+	//format calibration output filename (separate files for rings & sectors)
+	n = std::sprintf(r_txtname, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%sr_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing ring gains to %s\n",r_txtname);
+	n = std::sprintf(s_txtname, "/home/keilah/keilah/S2385_41K/Calibrations/calib_%ss_gain%d_tree%06d.txt", det.data(),gain,runNumber);
+	std::printf("Writing sector gains to %s\n",s_txtname);
+
+	//some variables
+	double nbins = 4096; double minx = 0; double maxx = 4096; // specs for 1D plots
+	//for MyFill functions
+	std::string name;
+	std::unordered_map<std::string, TH1*> r_histMap, r_simHistMap; //ring histograms
+	std::unordered_map<std::string, TH1*> s_histMap, s_simHistMap; //sector histograms
+	//for analysis
+	nucleus alpha;
+	geometry geo;
+	TSpectrum tspec;
+	double distance, radius, theta;
+	double thickness, E, dE;
+	std::vector<double> r_expectedEnergy, s_expectedEnergy;
+	std::vector<std::array<double,2>> r_outParams, s_outParams; // [pedestal, gain] for each ring/sector
+
+	//initialize TTreeReader
+	TTreeReader* reader = new TTreeReader("Iris",infile);
+	TTreeReaderArray<double> ICADC(*reader, "det.TICADC");
+	TTreeReaderValue<int> r_Mul(*reader, r_mulBranch.data());
+	TTreeReaderArray<int> r_rawADC(*reader, r_ADCBranch.data());
+	TTreeReaderArray<int> r_localChannel(*reader, r_channelBranch.data());
+	TTreeReaderValue<int> s_Mul(*reader, s_mulBranch.data());
+	TTreeReaderArray<int> s_rawADC(*reader, s_ADCBranch.data());
+	TTreeReaderArray<int> s_localChannel(*reader, s_channelBranch.data());
+
+	std::printf("\nGenerating raw histograms...\n");
+	
+	//loop over all entries
+	double nloop = 0;
+	auto nevents = reader->GetEntries();
+	while(reader->Next()) //TODO: some index is out of bounds here...
+	{
+		if(ICADC[0]>1340 && ICADC[0]<1700) //IC gates
+		{
+			if(*r_Mul==1) //ring gates
+			{
+				//force leading zero in name
+				n = sprintf(r_chNum,"%02d",r_localChannel[0]);
+				name = "channel_r";
+				name += r_chNum;
+				MyFill(r_histMap,name,";raw ADC channel",nbins,minx,maxx,r_rawADC[0]);
+			}
+			//TODO: sector gates
+		}
+	}
+
+	std::printf("\nCalculating expected elastic scattering energies...\n");
+
+	//initialize TTreeReader
+	TTreeReader* simreader = new TTreeReader("Iris",simfile);
+	TTreeReaderArray<int> r_simEnergy(*simreader, r_energyBranch.data());
+	TTreeReaderArray<int> r_simChannel(*simreader, r_channelBranch.data());
+	TTreeReaderArray<int> s_simEnergy(*simreader, s_energyBranch.data());
+	TTreeReaderArray<int> s_simChannel(*simreader, s_channelBranch.data());
+	
+	//loop over all entries
+	nloop = 0;
+	nevents = simreader->GetEntries();
+	while(simreader->Next())
+	{
+		//one histogram for each ring
+		for(size_t i=0; i<r_simEnergy.GetSize(); i++)
+		{
+			//force leading zero in name
+			n = sprintf(r_chNum,"%02d",r_simChannel[i]);
+			name = "channel_r";
+			name += r_chNum;
+			MyFill(r_simHistMap,name,";raw ADC channel",nbins,minx,maxx,r_simEnergy[i]);
+		}
+		//TODO: sector histograms
+	}
+
+	r_expectedEnergy.resize(nRings);
+	s_expectedEnergy.resize(nSectors);
+	//create sim directory
+	logfile->cd();
+	TDirectory *simDir = logfile->mkdir("simulation");
+	//analyze each simulated ring histogram
+	for(auto& iter : r_simHistMap)
+	{
+		//get histogram name
+		auto title = iter.first;
+		int rchan = std::stoi(title.substr(9,2));
+		//get histogram
+		auto histo = iter.second;
+
+		//create channel subdirectory
+		simDir->cd();
+
+		//find peaks
+		histo->GetXaxis()->SetRangeUser(xlow,xhigh);
+		tspec.Search(histo,2,"",0.50); //TODO: experiment if sigma and threshold actually needed
+		if(tspec.GetNPeaks() == 1)
+		{
+			//store peak positions
+			double* peaks = tspec.GetPositionX();
+			//fit function: gaus
+			TF1 g0("g0","gaus"); //peak 1
+			//fit histogram in select ranges
+			histo->Fit(&g0,"Q+","",peaks[0]-25,peaks[0]+25); //TODO: experiment with fit range
+			std::printf("Resuls for %s:\n",title.data());
+			std::printf("peak search %f --> %f fit\n",peaks[0],g0.GetParameter(1));
+			//TODO: get error from peak sigma? height?
+			//save expected energy (MeV)
+			r_expectedEnergy[rchan] = g0.GetParameter(1);
+		}
+		else
+		{
+			std::printf("WARNING: TSpectrum found %i peaks instead of 1 for %s\n",tspec.GetNPeaks(),title.data());
+			r_expectedEnergy[rchan] = 0.;
+		}
+
+		//write raw histogram
+		simDir->cd();
+		histo->Write("foundPeaks");
+	}
+
+	std::printf("\nFinding & fitting peaks...\n");
+	//TODO: start here with ring fit!
+
+	std::printf("Rings done.\n");
+
+	//TODO: handle sectors now
+
+	//close & delete
+	logfile->Close();
+	simfile->Close();
+	infile->Close();
+	delete infile;
+	delete simfile;
+	delete logfile;
+
 	std::printf("\nFinished CalibrateAg()!\n");
 }
 
@@ -702,17 +958,17 @@ void CalibrateS3()
 	/***gain 15 (to check code works)***/
 	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",15,12566,600,1000);
 	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",15,12566,200,600);
-
 	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",15,12566,"Nov30",100);
 	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",15,12566,"Nov30",100);
 
 	/***gain 6 (closest to real Sd2 data)***/
-	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",4,11976,20,120,3,1); //width=3,sigma=1
 	//CalibrateAlpha(geometryFile,sd2sourceZ,"sd2",6,11976,0,100,4); //width=4
-
-	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,"Dec01",27);
 	//PlotBackAlpha(geometryFile,sd2sourceZ,"sd2r",6,11976,"Dec01",27);
 
+	/***gain 4 (note: Sd1 sectors 0-15 need shaping time correction)***/
+	//CalibrateAlpha(geometryFile,sd1sourceZ,"sd1",4,11976,20,120,3,1); //width=3,sigma=1
+	//PlotBackAlpha(geometryFile,sd1sourceZ,"sd1r",4,11976,"Dec01",27);
+
 	/***gain 1, no target runs (for sd1)***/
-	//CalibrateAg(geometryFile,sd1sourceZ,"sd1r",15,12566,600,1000);
+	CalibrateAg(geometryFile,"sd1",1,12393,1400,3000);
 }
